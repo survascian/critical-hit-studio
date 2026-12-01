@@ -776,28 +776,39 @@ body.bulk-mode .card { cursor: pointer; }
 .jr-bullet { padding-left: 14px; position: relative; }
 .jr-bullet::before { content: '•'; position: absolute; left: 2px; color: var(--yellow); }
 
-/* ---- v2.5.4: Stacked Multi-Part Deck + In-Place Smooth Playing-Card Vertical Fan ---- */
-.column:has(.part-stack.fanned) { position: relative; z-index: 25; }
-.part-stack { position: relative; flex: 0 0 auto; padding-left: 18px; margin-bottom: 10px; z-index: 1; transition: z-index 0s linear .34s; }
-.part-stack.fanned { z-index: 40; transition: z-index 0s linear 0s; }
+/* ---- v2.5.5: Stacked Multi-Part Deck + Floating In-Place Playing-Card Fan ---- */
+.part-stack { position: relative; flex: 0 0 auto; padding-left: 18px; margin-bottom: 10px; z-index: 1; }
 /* Only the collapsed multi-part stack gets the physical stacked-cards bottom edge */
 .part-stack::before, .part-stack::after { content: ''; position: absolute; left: 21px; right: 4px; bottom: -5px; height: 14px; border-radius: 0 0 10px 10px; background: var(--panel); border: 1px solid rgba(255,255,255,.22); border-top: 0; pointer-events: none; z-index: 0; transition: opacity .2s ease, transform .22s ease; }
 .part-stack::after { left: 25px; right: 8px; bottom: -9px; opacity: .65; }
 .part-stack.fanned::before, .part-stack.fanned::after { opacity: 0; transform: translateY(-4px); }
 
 /* Anchored left-edge fan toggle — never moves when opened or closed */
-.stack-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 19px; z-index: 45; border: 1px solid color-mix(in srgb, var(--stage) 65%, var(--line)); border-right: 0; border-radius: 10px 0 0 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--stage) 34%, #12151f), color-mix(in srgb, var(--stage) 16%, #0b0d14)); color: #fff; cursor: pointer; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: width .14s ease, background .14s ease, filter .14s ease, border-radius .16s ease; }
+.stack-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 19px; z-index: 12; border: 1px solid color-mix(in srgb, var(--stage) 65%, var(--line)); border-right: 0; border-radius: 10px 0 0 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--stage) 34%, #12151f), color-mix(in srgb, var(--stage) 16%, #0b0d14)); color: #fff; cursor: pointer; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: width .14s ease, background .14s ease, filter .14s ease, border-radius .16s ease; }
 .stack-spine:hover { width: 22px; background: color-mix(in srgb, var(--stage) 54%, #141824); filter: brightness(1.15); }
 .part-stack.fanned .stack-spine { border-right: 1px solid color-mix(in srgb, var(--stage) 65%, var(--line)); border-radius: 10px 4px 4px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--stage) 52%, #151926), color-mix(in srgb, var(--stage) 28%, #0d1018)); }
 .stack-spine-n { font: 900 10px/1 'Orbitron', sans-serif; color: var(--yellow); }
 .stack-spine-ic { font-size: 9px; opacity: .88; line-height: 1; }
 
-/* All part cards live inside .part-fan-list so opening AND closing smoothly animate in place */
+/* All part cards live inside .part-fan-list; promoted to fixed at exact slot rect while fanned so it floats above column headers */
 .part-fan-list { position: relative; }
-.part-fan-list > .card { z-index: var(--fan-z, 2); transform-origin: 82% 50%; will-change: transform, opacity; border-top-left-radius: 4px; border-bottom-left-radius: 4px; transition: transform .34s cubic-bezier(.22, 1.14, .32, 1), opacity .22s ease, box-shadow .26s ease, border-color .16s ease; }
-.part-fan-list > .card:first-child { position: relative; }
-.part-fan-list > .card:not(:first-child) { position: absolute; top: 0; left: 0; right: 0; opacity: 0; pointer-events: none; transform: translate3d(0, 0, 0) rotate(0deg) scale(.98); }
+.part-fan-list.floating { position: fixed; z-index: 44; pointer-events: none; }
+.part-fan-list > .card { z-index: var(--fan-z, 2); transform-origin: 82% 50%; will-change: transform, opacity; border-top-left-radius: 4px; border-bottom-left-radius: 4px; cursor: pointer; transition: transform .32s cubic-bezier(.22, 1.12, .32, 1), opacity .22s ease, box-shadow .24s ease, border-color .16s ease; }
+.part-fan-list > .card:first-child { position: relative; pointer-events: auto; }
+.part-fan-list > .card:not(:first-child) { position: absolute; top: 0; left: 0; right: 0; bottom: 0; opacity: 0; pointer-events: none; transform: translate3d(0, 0, 0) rotate(0deg) scale(.98); }
 
-/* Fanned state: Part 1 on top (highest --fan-z), middle card centered at spine button, tight compact fan */
-.part-stack.fanned .part-fan-list > .card { opacity: 1; pointer-events: auto; border-radius: 10px; transform: translate3d(var(--fan-x, 0px), calc(var(--fan-y, 0px) + var(--fan-shift, 0px)), 0) rotate(var(--fan-rot, 0deg)) scale(1.01); box-shadow: 0 12px 26px rgba(0,0,0,.74), 0 0 0 1px rgba(255,255,255,.06); transition-delay: var(--fan-d, 0ms); }
-.part-stack.fanned .part-fan-list > .card:hover { z-index: 42 !important; transition-delay: 0ms; transform: translate3d(6px, calc(var(--fan-y, 0px) + var(--fan-shift, 0px)), 0) rotate(0deg) scale(1.04); border-color: var(--yellow); box-shadow: 0 18px 38px rgba(0,0,0,.88), 0 0 0 1px rgba(255,199,0,.48); }
+/* Right-edge part number tab (peeks out of the fanned hand) */
+.fan-part-edge { position: absolute; top: 0; right: 0; bottom: 0; width: 26px; display: flex; align-items: center; justify-content: center; font: 900 10px/1 'Orbitron', sans-serif; letter-spacing: .04em; color: var(--yellow); background: linear-gradient(90deg, transparent, rgba(11,12,16,.86) 35%); border-left: 1px solid rgba(255,199,0,.18); border-radius: 0 9px 9px 0; opacity: 0; pointer-events: none; transition: opacity .2s ease, color .16s ease, background .16s ease; }
+.part-stack.fanned .fan-part-edge { opacity: 1; }
+
+/* Fanned state: Part 1 always top layer, middle card centered at spine, cards simplified behind Part 1 */
+.part-stack.fanned .part-fan-list > .card { opacity: 1; pointer-events: auto; border-radius: 10px; transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) rotate(var(--fan-rot, 0deg)); box-shadow: 0 12px 26px rgba(0,0,0,.76), 0 0 0 1px rgba(255,255,255,.06); transition-delay: var(--fan-d, 0ms); }
+.part-stack.fanned .part-fan-list > .card .card-play { opacity: 0; pointer-events: none; }
+.part-stack.fanned .part-fan-list > .card:first-child .card-body { padding-right: 30px; }
+.part-stack.fanned .part-fan-list > .card:not(:first-child) { background: linear-gradient(135deg, #171a24, #12151e); }
+.part-stack.fanned .part-fan-list > .card:not(:first-child) .card-fmt-bar,
+.part-stack.fanned .part-fan-list > .card:not(:first-child) .card-body { opacity: 0; pointer-events: none; }
+
+/* Hover: tug the card slightly outward along its own angle — never straighten out */
+.part-stack.fanned .part-fan-list > .card:hover { transition-delay: 0ms; transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) rotate(var(--fan-rot, 0deg)) translate3d(16px, 0, 0); border-color: var(--yellow); box-shadow: 0 16px 34px rgba(0,0,0,.86), 0 0 0 1px rgba(255,199,0,.55); }
+.part-stack.fanned .part-fan-list > .card:hover .fan-part-edge { color: #0b0c10; background: var(--yellow); border-left-color: var(--yellow); }

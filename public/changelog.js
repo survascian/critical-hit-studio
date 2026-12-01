@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.5.5',
+      title: 'Floating Card Fan, Right-Edge Part Tabs & Tactile Hover Pull-Out',
+      items: [
+        'Fanned multi-part card stacks now float cleanly above column headers and edges with zero clipping while remaining anchored in the exact same position.',
+        'Added crisp right-edge part number tabs (P1, P2, P3…) peeking out of the fanned hand, and simplified the duplicate cards behind Part 1 so every part is immediately clear and easy to click.',
+        'Hovering a fanned card now gently tugs it outward along its own angle — like pulling a card from a real hand — instead of straightening it out.'
+      ]
+    },
+    {
       version: '2.5.4',
       title: 'Anchored Smooth Card Fan Animation & Natural Part Layering',
       items: [

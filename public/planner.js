@@ -512,17 +512,23 @@ function syncStackFannedState(stackEl, open) {
   const sk = stackEl.dataset.stackKey || '';
   const count = Number(stackEl.dataset.partCount) || 2;
   const spine = stackEl.querySelector('.stack-spine');
+  const fanList = stackEl.querySelector('.part-fan-list');
   const firstPill = stackEl.querySelector('.part-fan-list > .card:first-child .card-part-pill');
+  if (stackEl._fanCloseTimer) { clearTimeout(stackEl._fanCloseTimer); stackEl._fanCloseTimer = null; }
   if (open) {
-    // Keep the middle card anchored at the spine button unless flush against the very top of the column
-    const list = stackEl.closest('.col-list');
-    let shift = 0;
-    if (list) {
-      const topRoom = stackEl.offsetTop - list.scrollTop;
-      const neededUp = Number(stackEl.dataset.fanUp) || 54;
-      if (topRoom < neededUp) shift = Math.ceil(neededUp - topRoom);
+    // Promote .part-fan-list to fixed at its exact viewport rect so it floats above column headers without clipping or shifting
+    if (fanList && !fanList.classList.contains('floating')) {
+      const r = fanList.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        stackEl.style.minHeight = r.height + 'px';
+        fanList.classList.add('floating');
+        fanList.style.left = r.left + 'px';
+        fanList.style.top = r.top + 'px';
+        fanList.style.width = r.width + 'px';
+        fanList.style.height = r.height + 'px';
+        void fanList.offsetWidth; // flush layout so CSS transition animates smoothly from exact slot
+      }
     }
-    stackEl.style.setProperty('--fan-shift', shift + 'px');
     stackEl.classList.add('fanned');
     if (sk) fannedStacks.add(sk);
     if (spine) {
@@ -532,13 +538,20 @@ function syncStackFannedState(stackEl, open) {
     if (firstPill && firstPill.dataset.partLabel) firstPill.textContent = firstPill.dataset.partLabel;
   } else {
     stackEl.classList.remove('fanned');
-    stackEl.style.setProperty('--fan-shift', '0px');
     if (sk) fannedStacks.delete(sk);
     if (spine) {
       spine.title = `Click to fan out ${count} parts`;
       spine.innerHTML = `<span class="stack-spine-n">${count}</span><span class="stack-spine-ic">☰</span>`;
     }
     if (firstPill) firstPill.textContent = `${count} PARTS`;
+    if (fanList && fanList.classList.contains('floating')) {
+      stackEl._fanCloseTimer = setTimeout(() => {
+        fanList.classList.remove('floating');
+        fanList.style.left = ''; fanList.style.top = ''; fanList.style.width = ''; fanList.style.height = '';
+        stackEl.style.minHeight = '';
+        stackEl._fanCloseTimer = null;
+      }, 340);
+    }
   }
 }
 function closeAllFannedStacks(exceptEl) {
@@ -552,6 +565,12 @@ document.addEventListener('click', (ev) => {
   if (ev.target && ev.target.closest && ev.target.closest('.part-stack.fanned')) return;
   closeAllFannedStacks();
 });
+document.addEventListener('scroll', (ev) => {
+  if (!fannedStacks.size) return;
+  if (ev.target && ev.target.closest && ev.target.closest('.modal')) return;
+  closeAllFannedStacks();
+}, true);
+window.addEventListener('resize', () => { if (fannedStacks.size) closeAllFannedStacks(); });
 
 function renderBoardView() {
   renderQuickFilters();
@@ -613,16 +632,15 @@ function renderBoardView() {
         const isFanned = fannedStacks.has(sk);
         const n = sortedParts.length;
         const mid = (n - 1) / 2;
-        const maxAng = n === 2 ? 7 : (n === 3 ? 10 : Math.min(13, 8 + n));
-        const stepY = n === 2 ? 32 : (n === 3 ? 28 : Math.max(20, Math.round(92 / n)));
-        const fanUp = Math.ceil(mid * stepY + Math.sin(maxAng * Math.PI / 180) * 190) + 10;
+        const maxAng = n === 2 ? 6 : (n === 3 ? 8 : Math.min(11, 6 + n));
+        const stepY = n === 2 ? 26 : (n === 3 ? 24 : Math.max(18, Math.round(76 / n)));
+        const stepX = n <= 3 ? 18 : Math.max(12, Math.round(48 / (n - 1)));
 
         const stackEl = document.createElement('div');
         stackEl.className = 'part-stack';
         stackEl.dataset.stackIds = sortedParts.map((x) => x.id).join(',');
         stackEl.dataset.stackKey = sk;
         stackEl.dataset.partCount = String(n);
-        stackEl.dataset.fanUp = String(fanUp);
         if (allDim) stackEl.classList.add('dim');
 
         const spine = document.createElement('button');
@@ -646,13 +664,17 @@ function renderBoardView() {
           const norm = mid > 0 ? (i - mid) / mid : 0; // -1 (top) .. 0 (mid) .. +1 (bottom)
           const rot = (norm * maxAng).toFixed(1) + 'deg';
           const yOff = Math.round((i - mid) * stepY) + 'px';
-          const xOff = Math.round((1 - Math.abs(norm)) * 4) + 'px';
+          const xOff = Math.round(i * stepX) + 'px'; // cascade slightly right so every part's right edge peeks out cleanly
           const z = n - i; // Part 1 is ALWAYS the top layer, Part 2 below it, Part 3 below that
           c.style.setProperty('--fan-rot', rot);
           c.style.setProperty('--fan-y', yOff);
           c.style.setProperty('--fan-x', xOff);
           c.style.setProperty('--fan-z', String(z));
           c.style.setProperty('--fan-d', (i * 22) + 'ms');
+          const edge = document.createElement('span');
+          edge.className = 'fan-part-edge';
+          edge.textContent = 'P' + (pg.part || (i + 1));
+          c.appendChild(edge);
           if (i === 0) {
             const pill = c.querySelector('.card-part-pill');
             if (pill) {
@@ -665,7 +687,7 @@ function renderBoardView() {
         });
         stackEl.appendChild(fanList);
         list.appendChild(stackEl);
-        if (isFanned) syncStackFannedState(stackEl, true);
+        if (isFanned) requestAnimationFrame(() => syncStackFannedState(stackEl, true));
         return;
       }
 

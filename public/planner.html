@@ -200,6 +200,11 @@
               </div>
             </details>
 
+            <details class="pl adv" id="plDescBox">
+              <summary><span>YOUTUBE DESCRIPTION</span><span class="pl-sum" id="plDescSum"></span></summary>
+              <div class="pl-body" id="plDescBody"></div>
+            </details>
+
             <details class="pl adv" id="dAboutBox" open>
               <summary><span>ABOUT THE GAME</span></summary>
               <div class="pl-body">
@@ -426,10 +431,9 @@
               <p class="muted small" id="ytMsg"></p>
             </section>
             <section class="set-sec">
-              <h4>YouTube Description Template</h4>
-              <p class="muted small">Used by the <b>Copy YT Description</b> button inside Packaging. Placeholders: <code>{title}</code> <code>{game}</code> <code>{studio}</code> <code>{platform}</code> <code>{year}</code> <code>{format}</code> <code>{part}</code></p>
-              <textarea id="ytDescTpl" class="field pl-notes" rows="7" placeholder="{title}&#10;&#10;Game: {game} ({year}) by {studio}&#10;Played on: {platform}&#10;&#10;---&#10;Subscribe for more gaming videos!"></textarea>
-              <div class="row"><button id="ytDescReset" class="btn" type="button">Reset default template</button></div>
+              <h4>YouTube Description Templates</h4>
+              <p class="muted small">Build reusable latter-half templates (music credits, SFX, attached video links, and base hashtags) in YouTube's exact format. Used by the <b>YouTube Description</b> builder inside every game card.</p>
+              <div id="ytTplStudio" class="ytd-studio"></div>
             </section>
           </div>
 

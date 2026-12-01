@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.6.0',
+      title: 'YouTube Description Templates Studio & Per-Video Description Builder',
+      items: [
+        'Added a dedicated YouTube Description Templates Studio (Settings → YouTube, or Ctrl+K → YouTube Description Templates) supporting multiple named templates with structured Intro, Music included, SFX & standard credits, Attached videos / links, and Base hashtags.',
+        'Added a YouTube link & credit helper (+ Insert) that formats Track [https://youtube.com/…] video pills and @Channel handles in exact YouTube syntax, plus a Quick Snippets bar for one-click reusable credits (e.g. @Mewmore, My SFX Folder, Epidemic Sounds).',
+        'Added a collapsible YOUTUBE DESCRIPTION builder right inside every game card drawer (with per-video intro, extra music/tracks, + Auto tags, live YouTube-formatted preview with 5,000-character counter, and one-click Copy YouTube Description).'
+      ]
+    },
+    {
       version: '2.5.6',
       title: 'Fluid Card-Fan Transitions & App-Wide Motion Polish',
       items: [

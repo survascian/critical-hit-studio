@@ -38,7 +38,7 @@ const safeUrl = (u) => (/^(\/media\/|https?:\/\/)/.test(u || '') ? u : '');
 // single quotes: the result is placed inside double-quoted style="" attributes
 const cssUrl = (u) => (safeUrl(u) ? `url('${safeUrl(u).replace(/['"<>\s]/g, (c) => encodeURIComponent(c))}')` : 'none');
 
-let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [], ytDescTemplate: '' };
+let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [], ytDescTemplate: '', ytDescTemplates: null, ytCreditPresets: null };
 const PL = CHL_PLAN;   // formats, scratchpad, recap, stuck/forecast, upload buffer (plan.js)
 let appSettings = { igdbConfigured: false, igdbClientId: '', igdbHasSecret: false, youtubeHasKey: false, theme: 'default', accentColor: '#e60000', showHitList: true, useScores: false, startPage: 'home' };
 const DEFAULT_OWNERSHIPS = [{ id: 'owned', label: 'Owned', color: '#2ECC71' }, { id: 'shanks', label: 'Shanks', color: '#FB923C' }];
@@ -845,6 +845,7 @@ function openDetail(id) {
   dAwardsEd.set(g.awards);
   $('dTimely').value = g.timely ? '1' : '';
   renderPlan(g);
+  renderGameYtDesc(g);
   renderPips(g.hype || 0);
   renderFacts(g);
   $('dSummary').textContent = g.summary || '';
@@ -2109,7 +2110,7 @@ function openSettings(tab) {
   if ($('setStartPage')) $('setStartPage').value = appSettings.startPage || 'home';
   $('setShowHitList').checked = appSettings.showHitList !== false;
   $('setUseScores').checked = !!appSettings.useScores;
-  if ($('ytDescTpl')) $('ytDescTpl').value = state.ytDescTemplate || DEFAULT_YT_DESC;
+  renderYtTplStudio();
   renderFormatSettings(); renderOwnershipSettings();
   $('setId').value = appSettings.igdbClientId || ''; $('setSecret').value = '';
   $('setSecret').placeholder = appSettings.igdbHasSecret ? '•••••••• saved (leave blank to keep)' : 'Paste your Client Secret';
@@ -2334,7 +2335,7 @@ document.addEventListener('keydown', (e) => {
   try {
     const doc = await api('/api/planner');
     let migrated = false;
-    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], ytDescTemplate: typeof doc.ytDescTemplate === 'string' ? doc.ytDescTemplate : '', games: (doc.games || []).map((g) => {
+    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], ytDescTemplate: typeof doc.ytDescTemplate === 'string' ? doc.ytDescTemplate : '', ytDescTemplates: Array.isArray(doc.ytDescTemplates) ? doc.ytDescTemplates : null, ytCreditPresets: Array.isArray(doc.ytCreditPresets) ? doc.ytCreditPresets : null, games: (doc.games || []).map((g) => {
       const game = Object.assign({ stage: 'Backlogged', developers: [], genres: [], platforms: [], publishers: [], hype: 0, hoursPlayed: 0 }, g);
       // "Played on" used to be free text; it is now one of the platform ids. Convert old values once.
       if (game.playedOn && !P.byId(game.playedOn)) {
@@ -3430,6 +3431,7 @@ function renderCmdList(q) {
     ...(appSettings.showHitList !== false ? [{ label: 'Go to Critical Hit List', sub: 'Page', run: () => { location.href = '/hitlist'; } }] : []),
     { label: '+ Add New Game', sub: 'Action', run: () => openAdd('Backlogged') },
     { label: '🎲 Pick Next Game to Play', sub: 'Action', run: () => openPickNext() },
+    { label: '📝 YouTube Description Templates', sub: 'Settings', run: () => openSettings('youtube') },
     { label: 'Open Settings', sub: 'Action', run: () => openSettings() }
   ];
   const games = state.games.map((g) => ({
@@ -3459,18 +3461,66 @@ if ($('cmdInput')) {
   });
 }
 
-// ------------------------------------------------------------------ v2.5: YouTube Description Template
-const DEFAULT_YT_DESC = `{title}
+// ------------------------------------------------------------------ v2.6: YouTube Description Templates Studio & Per-Game Builder
+const DEFAULT_YT_TEMPLATES = [
+  {
+    id: 'chl-default',
+    name: 'Critical Hit List',
+    intro: 'Welcome to Critical Hit List — today we\'re diving into {game}!',
+    music: '@Mewmore\nBattle Factory (Pokémon Platinum Remix) [https://www.youtube.com/watch?v=4f7S2hDikFY]',
+    sfx: 'My SFX Folder\nEpidemic Sounds',
+    links: '',
+    hashtags: '#gameplay #gaming #gamingvideos #youtube #gamer #criticalhitlist #review #gamingreview #funny'
+  },
+  {
+    id: 'general-default',
+    name: 'General Video',
+    intro: '{title}',
+    music: '',
+    sfx: 'My SFX Folder\nEpidemic Sounds',
+    links: '',
+    hashtags: '#gameplay #gaming #gamingvideos #youtube #gamer #funny'
+  }
+];
+const DEFAULT_YT_CREDITS = [
+  { id: 'cr-mewmore', label: '@Mewmore', text: '@Mewmore', target: 'music' },
+  { id: 'cr-mysfx', label: 'My SFX Folder', text: 'My SFX Folder', target: 'sfx' },
+  { id: 'cr-epi', label: 'Epidemic Sounds', text: 'Epidemic Sounds', target: 'sfx' }
+];
 
-Game: {game} ({year})
-Developer: {studio}
-Played on: {platform}
-
----
-Thanks for watching! Subscribe for more gaming videos.`;
-
-function fillYtDesc(g) {
-  const tpl = (state.ytDescTemplate && state.ytDescTemplate.trim()) ? state.ytDescTemplate : DEFAULT_YT_DESC;
+function ytTemplatesOf() {
+  if (!Array.isArray(state.ytDescTemplates) || !state.ytDescTemplates.length) {
+    state.ytDescTemplates = DEFAULT_YT_TEMPLATES.map((t) => ({ ...t }));
+  }
+  return state.ytDescTemplates;
+}
+function ytCreditsOf() {
+  if (!Array.isArray(state.ytCreditPresets) || !state.ytCreditPresets.length) {
+    state.ytCreditPresets = DEFAULT_YT_CREDITS.map((c) => ({ ...c }));
+  }
+  return state.ytCreditPresets;
+}
+function formatYtTrackLine(label, url) {
+  const l = String(label || '').trim();
+  const u = String(url || '').trim();
+  if (l && u) return `${l} [${u}]`;
+  return l || u;
+}
+function normalizeYtTags(...raws) {
+  const seen = new Set();
+  const out = [];
+  raws.forEach((raw) => {
+    String(raw || '').split(/[\s,]+/).forEach((tok) => {
+      const clean = tok.replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '').toLowerCase();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      out.push('#' + clean);
+    });
+  });
+  return out.join(' ');
+}
+function resolveYtPlaceholders(text, g) {
+  if (!text || !g) return String(text || '');
   const p = planOf(g);
   const winTitle = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || g.name || '';
   const fmts = PL.gameFormats(g).map((fid) => (formatById(fid) || {}).label || fid).join(' / ');
@@ -3483,17 +3533,289 @@ function fillYtDesc(g) {
     '{format}': fmts,
     '{part}': g.part > 0 ? `Part ${g.part}` : ''
   };
-  let out = tpl;
+  let out = String(text);
   Object.entries(map).forEach(([k, v]) => { out = out.split(k).join(v); });
   return out;
 }
+function assembleYtDesc(tpl, perGame, g) {
+  const t = tpl || ytTemplatesOf()[0];
+  const pg = perGame || {};
+  const blocks = [];
+  const introRaw = (pg.intro && pg.intro.trim()) ? pg.intro : (t.intro || '');
+  const intro = resolveYtPlaceholders(introRaw, g).trim();
+  if (intro) blocks.push(intro);
 
-if ($('ytDescTpl')) {
-  $('ytDescTpl').addEventListener('input', (e) => { state.ytDescTemplate = e.target.value; save(false); });
+  const musicParts = [t.music, pg.extraMusic].map((s) => String(s || '').trim()).filter(Boolean);
+  if (musicParts.length) blocks.push('---\nMusic included:\n' + musicParts.join('\n'));
+
+  const sfx = String(t.sfx || '').trim();
+  if (sfx) blocks.push('---\nSFX:\n' + sfx);
+
+  const linkParts = [t.links, pg.extraLinks].map((s) => String(s || '').trim()).filter(Boolean);
+  if (linkParts.length) blocks.push('---\nLinks:\n' + linkParts.join('\n'));
+
+  const tags = normalizeYtTags(pg.extraTags, t.hashtags);
+  if (tags) blocks.push(tags);
+
+  return blocks.join('\n\n');
 }
-if ($('ytDescReset')) {
-  $('ytDescReset').onclick = () => { state.ytDescTemplate = ''; if ($('ytDescTpl')) $('ytDescTpl').value = DEFAULT_YT_DESC; save(true); toast('Description template reset'); };
+function renderYtPreviewHtml(text) {
+  const safe = esc(text || '');
+  return safe
+    .replace(/^---$/gm, '<span class="ytd-hl-div">---</span>')
+    .replace(/\[(https?:\/\/[^\]]+)\]/g, (m, url) => {
+      const short = url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 42) + (url.length > 50 ? '…' : '');
+      return `<span class="ytd-hl-link" title="${url}">▶ ${short}</span>`;
+    })
+    .replace(/(^|\s)(@[A-Za-z0-9._-]{2,})/g, '$1<span class="ytd-hl-mention">$2</span>')
+    .replace(/(^|\s)(#[\p{L}\p{N}_]+)/gu, '$1<span class="ytd-hl-tag">$2</span>');
 }
+function fillYtDesc(g) {
+  const tpls = ytTemplatesOf();
+  const gd = (g && g.ytDesc && typeof g.ytDesc === 'object') ? g.ytDesc : {};
+  const tpl = tpls.find((t) => t.id === gd.templateId) || tpls[0];
+  return assembleYtDesc(tpl, gd, g);
+}
+
+let activeYtTplId = '';
+function renderYtTplStudio() {
+  const host = $('ytTplStudio'); if (!host) return;
+  const tpls = ytTemplatesOf();
+  const credits = ytCreditsOf();
+  if (!tpls.some((t) => t.id === activeYtTplId)) activeYtTplId = tpls[0].id;
+  const cur = tpls.find((t) => t.id === activeYtTplId) || tpls[0];
+  const sampleGame = findGame(openId) || state.games[0] || { name: 'Hollow Knight: Silksong', developers: ['Team Cherry'], releaseDate: '2025-09-04', playedOn: 'pc', part: 1 };
+  const previewText = assembleYtDesc(cur, null, sampleGame);
+  const charCls = previewText.length > 5000 ? ' over' : (previewText.length > 4400 ? ' warn' : '');
+
+  host.innerHTML = `
+    <div class="ytd-bar">
+      ${tpls.map((t) => `<button type="button" class="ytd-tpl-pill${t.id === cur.id ? ' on' : ''}" data-yt-pick="${esc(t.id)}">${esc(t.name || 'Untitled')}</button>`).join('')}
+      <button type="button" class="btn" id="ytTplNew">+ New</button>
+      <button type="button" class="btn" id="ytTplDup">Duplicate</button>
+      ${tpls.length > 1 ? '<button type="button" class="btn danger" id="ytTplDel">Delete</button>' : ''}
+    </div>
+
+    <label>Template name<input id="ytTplName" class="field" value="${esc(cur.name || '')}" placeholder="e.g. Critical Hit List, Supercut…"></label>
+    <label>Default intro <small>(optional — supports <code>{title}</code> <code>{game}</code> <code>{studio}</code> <code>{platform}</code> <code>{year}</code> <code>{format}</code> <code>{part}</code>)</small>
+      <textarea id="ytTplIntro" class="field pl-notes" rows="2" placeholder="Optional default opening line…">${esc(cur.intro || '')}</textarea>
+    </label>
+
+    <label>Music included <small>(default tracks / @handles — YouTube turns <code>@Handle</code> and <code>[https://youtube.com/…]</code> into clickable pills)</small>
+      <textarea id="ytTplMusic" class="field pl-notes" rows="3" placeholder="@Mewmore&#10;Battle Factory (Pokémon Platinum Remix) [https://www.youtube.com/watch?v=4f7S2hDikFY]">${esc(cur.music || '')}</textarea>
+    </label>
+    <div class="ytd-helper">
+      <input id="ytAddTrackLbl" class="field grow" placeholder="Track / Artist or @Handle (e.g. Battle Factory Remix)">
+      <input id="ytAddTrackUrl" class="field grow" placeholder="YouTube URL (optional, auto-wrapped in […])">
+      <button type="button" class="btn" id="ytAddTrackBtn">+ Insert</button>
+    </div>
+
+    <div class="ytd-snippets">
+      <span class="ytd-snip-lbl">Quick snippets:</span>
+      ${credits.map((c) => `<span class="ytd-snip" data-snip-ins="${esc(c.id)}" title="Click to insert into ${c.target === 'sfx' ? 'SFX' : 'Music'}">${esc(c.label)}<button type="button" class="ytd-snip-x" data-snip-del="${esc(c.id)}" title="Remove snippet">✕</button></span>`).join('')}
+      <button type="button" class="btn" id="ytSnipAddBtn" style="padding:3px 9px;font-size:11px">+ Save snippet</button>
+    </div>
+
+    <label>SFX &amp; standard credits <small>(reusable latter half — e.g. My SFX Folder, Epidemic Sounds)</small>
+      <textarea id="ytTplSfx" class="field pl-notes" rows="2" placeholder="My SFX Folder&#10;Epidemic Sounds">${esc(cur.sfx || '')}</textarea>
+    </label>
+
+    <label>Attached videos / links <small>(optional — playlists, socials, previous episode links)</small>
+      <textarea id="ytTplLinks" class="field pl-notes" rows="2" placeholder="Previous Episode [https://www.youtube.com/watch?v=…]">${esc(cur.links || '')}</textarea>
+    </label>
+
+    <label>Base hashtags <small>(space-separated, auto-deduplicated with per-game tags)</small>
+      <input id="ytTplTags" class="field" value="${esc(cur.hashtags || '')}" placeholder="#gameplay #gaming #gamingvideos #youtube #criticalhitlist">
+    </label>
+
+    <div class="ytd-preview-wrap">
+      <div class="ytd-preview-head">
+        <span class="ytd-preview-lbl">Live YouTube Preview</span>
+        <div class="row" style="margin:0;gap:8px">
+          <span class="ytd-chars${charCls}" id="ytTplChars">${previewText.length} / 5,000</span>
+          <button type="button" class="btn primary" id="ytTplCopy">Copy Template</button>
+        </div>
+      </div>
+      <div class="ytd-preview" id="ytTplPreview">${renderYtPreviewHtml(previewText)}</div>
+    </div>
+  `;
+
+  const refreshPrev = () => {
+    const txt = assembleYtDesc(cur, null, sampleGame);
+    if ($('ytTplPreview')) $('ytTplPreview').innerHTML = renderYtPreviewHtml(txt);
+    if ($('ytTplChars')) {
+      $('ytTplChars').textContent = `${txt.length} / 5,000`;
+      $('ytTplChars').className = 'ytd-chars' + (txt.length > 5000 ? ' over' : (txt.length > 4400 ? ' warn' : ''));
+    }
+  };
+  const bindFld = (id, key) => {
+    const el = $(id); if (!el) return;
+    el.addEventListener('input', () => { cur[key] = el.value; save(false); refreshPrev(); if (key === 'name') { const pill = host.querySelector(`[data-yt-pick="${cur.id}"]`); if (pill) pill.textContent = el.value || 'Untitled'; } });
+  };
+  bindFld('ytTplName', 'name');
+  bindFld('ytTplIntro', 'intro');
+  bindFld('ytTplMusic', 'music');
+  bindFld('ytTplSfx', 'sfx');
+  bindFld('ytTplLinks', 'links');
+  bindFld('ytTplTags', 'hashtags');
+
+  host.querySelectorAll('[data-yt-pick]').forEach((b) => { b.onclick = () => { activeYtTplId = b.dataset.ytPick; renderYtTplStudio(); }; });
+  $('ytTplNew').onclick = () => {
+    const nt = { id: 'yt_' + Date.now().toString(36), name: 'New Template', intro: '', music: '', sfx: 'My SFX Folder\nEpidemic Sounds', links: '', hashtags: '#gameplay #gaming #youtube' };
+    tpls.push(nt); activeYtTplId = nt.id; save(true); renderYtTplStudio();
+  };
+  $('ytTplDup').onclick = () => {
+    const nt = { ...cur, id: 'yt_' + Date.now().toString(36), name: (cur.name || 'Template') + ' Copy' };
+    tpls.push(nt); activeYtTplId = nt.id; save(true); renderYtTplStudio();
+  };
+  if ($('ytTplDel')) $('ytTplDel').onclick = () => {
+    if (tpls.length <= 1) return;
+    state.ytDescTemplates = tpls.filter((t) => t.id !== cur.id);
+    activeYtTplId = state.ytDescTemplates[0].id;
+    save(true); renderYtTplStudio(); toast('Template deleted');
+  };
+  $('ytAddTrackBtn').onclick = () => {
+    const line = formatYtTrackLine($('ytAddTrackLbl').value, $('ytAddTrackUrl').value);
+    if (!line) return;
+    cur.music = cur.music ? (cur.music.trimEnd() + '\n' + line) : line;
+    $('ytTplMusic').value = cur.music;
+    $('ytAddTrackLbl').value = ''; $('ytAddTrackUrl').value = '';
+    save(false); refreshPrev();
+  };
+  host.querySelectorAll('[data-snip-ins]').forEach((el) => {
+    el.onclick = (e) => {
+      if (e.target && e.target.closest && e.target.closest('[data-snip-del]')) return;
+      const sn = credits.find((c) => c.id === el.dataset.snipIns); if (!sn) return;
+      const key = sn.target === 'sfx' ? 'sfx' : 'music';
+      cur[key] = cur[key] ? (cur[key].trimEnd() + '\n' + sn.text) : sn.text;
+      const ta = $(key === 'sfx' ? 'ytTplSfx' : 'ytTplMusic'); if (ta) ta.value = cur[key];
+      save(false); refreshPrev();
+    };
+  });
+  host.querySelectorAll('[data-snip-del]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      state.ytCreditPresets = credits.filter((c) => c.id !== b.dataset.snipDel);
+      save(true); renderYtTplStudio();
+    };
+  });
+  $('ytSnipAddBtn').onclick = () => {
+    const txt = ($('ytAddTrackLbl').value || '').trim();
+    const url = ($('ytAddTrackUrl').value || '').trim();
+    const line = formatYtTrackLine(txt, url);
+    if (!line) { toast('Type a credit/handle or track + URL in the box above first, then click + Save snippet.'); return; }
+    credits.push({ id: 'cr_' + Date.now().toString(36), label: (txt || line).slice(0, 28), text: line, target: 'music' });
+    $('ytAddTrackLbl').value = ''; $('ytAddTrackUrl').value = '';
+    save(true); renderYtTplStudio(); toast('Saved quick snippet');
+  };
+  $('ytTplCopy').onclick = () => {
+    const txt = assembleYtDesc(cur, null, sampleGame);
+    navigator.clipboard.writeText(txt).then(() => toast('Template description copied!')).catch(() => toast('Could not access clipboard'));
+  };
+}
+
+function renderGameYtDesc(g) {
+  const host = $('plDescBody'); if (!host || !g) return;
+  const tpls = ytTemplatesOf();
+  const credits = ytCreditsOf();
+  if (!g.ytDesc || typeof g.ytDesc !== 'object') g.ytDesc = { templateId: tpls[0].id, intro: '', extraMusic: '', extraLinks: '', extraTags: '' };
+  const gd = g.ytDesc;
+  if (!tpls.some((t) => t.id === gd.templateId)) gd.templateId = tpls[0].id;
+  const curTpl = () => tpls.find((t) => t.id === gd.templateId) || tpls[0];
+  const fullText = () => assembleYtDesc(curTpl(), gd, g);
+  const txt0 = fullText();
+  const charCls = txt0.length > 5000 ? ' over' : (txt0.length > 4400 ? ' warn' : '');
+  if ($('plDescSum')) $('plDescSum').textContent = (gd.intro || gd.extraMusic || gd.extraTags) ? curTpl().name : 'template ready';
+
+  host.innerHTML = `
+    <div class="ytd-builder">
+      <div class="ytd-bar" style="justify-content:space-between">
+        <label class="inline" style="margin:0">Template
+          <select id="gYtTpl" class="field">${tpls.map((t) => `<option value="${esc(t.id)}"${t.id === gd.templateId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+        </label>
+        <button type="button" class="btn" id="gYtManageTpls">⚙ Manage Templates</button>
+      </div>
+
+      <label>Video intro / blurb <small>(unique top half for this video — leave blank to use template intro)</small>
+        <textarea id="gYtIntro" class="field pl-notes" rows="3" placeholder="Welcome to episode 1 of Critical Hit List…">${esc(gd.intro || '')}</textarea>
+      </label>
+
+      <label>Video-specific music / tracks <small>(appended to Music included)</small>
+        <textarea id="gYtMusic" class="field pl-notes" rows="2" placeholder="Silksong OST - Red Maiden&#10;Track Name [https://www.youtube.com/watch?v=…]">${esc(gd.extraMusic || '')}</textarea>
+      </label>
+      <div class="ytd-helper">
+        <input id="gYtTrkLbl" class="field grow" placeholder="Track / Artist or @Handle">
+        <input id="gYtTrkUrl" class="field grow" placeholder="YouTube URL (optional)">
+        <button type="button" class="btn" id="gYtTrkAdd">+ Insert</button>
+      </div>
+      ${credits.length ? `<div class="ytd-snippets"><span class="ytd-snip-lbl">Quick insert:</span>${credits.map((c) => `<button type="button" class="ytd-snip" data-g-snip="${esc(c.id)}">+ ${esc(c.label)}</button>`).join('')}</div>` : ''}
+
+      <label>Attached videos / links <small>(optional, for this video)</small>
+        <input id="gYtLinks" class="field" value="${esc(gd.extraLinks || '')}" placeholder="Watch Part 1 [https://www.youtube.com/watch?v=…]">
+      </label>
+
+      <div class="ytd-helper">
+        <input id="gYtTags" class="field grow" value="${esc(gd.extraTags || '')}" placeholder="Game-specific hashtags (e.g. #silksong #hollowknight #soulslike)">
+        <button type="button" class="btn" id="gYtAutoTags" title="Suggest hashtags from this game's title, studio, and genres">+ Auto tags</button>
+      </div>
+
+      <div class="ytd-preview-wrap">
+        <div class="ytd-preview-head">
+          <span class="ytd-preview-lbl">Final YouTube Description</span>
+          <div class="row" style="margin:0;gap:8px">
+            <span class="ytd-chars${charCls}" id="gYtChars">${txt0.length} / 5,000</span>
+            <button type="button" class="btn primary" id="gYtCopyBtn">Copy YouTube Description</button>
+          </div>
+        </div>
+        <div class="ytd-preview" id="gYtPreview">${renderYtPreviewHtml(txt0)}</div>
+      </div>
+    </div>
+  `;
+
+  const update = () => {
+    const t = fullText();
+    if ($('gYtPreview')) $('gYtPreview').innerHTML = renderYtPreviewHtml(t);
+    if ($('gYtChars')) {
+      $('gYtChars').textContent = `${t.length} / 5,000`;
+      $('gYtChars').className = 'ytd-chars' + (t.length > 5000 ? ' over' : (t.length > 4400 ? ' warn' : ''));
+    }
+    if ($('plDescSum')) $('plDescSum').textContent = (gd.intro || gd.extraMusic || gd.extraTags) ? curTpl().name : 'template ready';
+    touch(g);
+  };
+  $('gYtTpl').onchange = () => { gd.templateId = $('gYtTpl').value; update(); };
+  $('gYtIntro').oninput = () => { gd.intro = $('gYtIntro').value; update(); };
+  $('gYtMusic').oninput = () => { gd.extraMusic = $('gYtMusic').value; update(); };
+  $('gYtLinks').oninput = () => { gd.extraLinks = $('gYtLinks').value; update(); };
+  $('gYtTags').oninput = () => { gd.extraTags = $('gYtTags').value; update(); };
+  $('gYtTrkAdd').onclick = () => {
+    const line = formatYtTrackLine($('gYtTrkLbl').value, $('gYtTrkUrl').value);
+    if (!line) return;
+    gd.extraMusic = gd.extraMusic ? (gd.extraMusic.trimEnd() + '\n' + line) : line;
+    $('gYtMusic').value = gd.extraMusic;
+    $('gYtTrkLbl').value = ''; $('gYtTrkUrl').value = '';
+    update();
+  };
+  host.querySelectorAll('[data-g-snip]').forEach((b) => {
+    b.onclick = () => {
+      const sn = credits.find((c) => c.id === b.dataset.gSnip); if (!sn) return;
+      gd.extraMusic = gd.extraMusic ? (gd.extraMusic.trimEnd() + '\n' + sn.text) : sn.text;
+      $('gYtMusic').value = gd.extraMusic;
+      update();
+    };
+  });
+  $('gYtAutoTags').onclick = () => {
+    const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const sug = [slug(g.name), ...(g.developers || []).slice(0, 1).map(slug), ...(g.genres || []).slice(0, 2).map(slug), slug(g.series)].filter((x) => x.length >= 2).map((x) => '#' + x);
+    gd.extraTags = normalizeYtTags(gd.extraTags, sug.join(' '));
+    $('gYtTags').value = gd.extraTags;
+    update();
+  };
+  $('gYtManageTpls').onclick = () => { closeModal('detailModal'); openSettings('youtube'); };
+  $('gYtCopyBtn').onclick = () => {
+    navigator.clipboard.writeText(fullText()).then(() => toast('YouTube description copied to clipboard!')).catch(() => toast('Could not access clipboard'));
+  };
+}
+
 if ($('plCopyDescBtn')) {
   $('plCopyDescBtn').onclick = () => {
     const g = findGame(openId); if (!g) return;

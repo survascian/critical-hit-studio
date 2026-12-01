@@ -6,6 +6,17 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.5.0',
+      title: 'Distinctive Format & Part Cards, YouTube Templates, A/B Poll PNG, Pick Next, Bulk Select & Multi-List Hit List',
+      items: [
+        'Distinctive Planner Cards: Color-coded top format ribbons with icons (🏆 HIT LIST, 🎬 SUPERCUT, ⚡ BITE, 😂 FUNNY) and dual-color ribbons for multi-format cards, plus stacked-deck edges, high-contrast PART X/Y badges, and P# poster stamps for multi-part series.',
+        'YouTube Upload Speed-Ups: Added a reusable YouTube Description Template in Settings → YouTube with one-click "Copy YT Description" inside Packaging, plus "Export A/B PNG" in the Thumbnail Checker for instant Discord poll images.',
+        'Backlog & Board Power Tools: Added column sorting (Hype, Shortest/Longest Time-to-Beat, Release Date, Target Date) on Backlogged & Planned, a "🎲 Pick Next" roller modal, and ☑ Bulk Multi-Select mode to move, tag, or shelve multiple cards at once.',
+        'Home & Journal Upgrades: Added a "📅 Releasing Soon" alert strip on Home for Radar games launching within 7 days, and added 📌 Pin to Top + interactive Markdown checklists (- [ ]) in the Studio Journal.',
+        'Hit List Profiles & Fixes: Added multiple named Hit List profiles (switch between Main, GOTY, Horror, etc. with live OBS sync), fixed the OLED Black theme, and fixed the 5-tab Mobile Companion bottom navigation.'
+      ]
+    },
+    {
       version: '2.4.0',
       title: 'A/B Thumbnail Compare, Radar Calendar Reminders, Ctrl+K Palette, OLED Theme & Mobile Parity',
       items: [

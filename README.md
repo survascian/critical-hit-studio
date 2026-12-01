@@ -128,6 +128,13 @@ No Electron? Run `start-browser-mode.bat` (or `node server/server.js`) to open t
 
 ## Changelog
 
+### v2.5.0 — Distinctive Format/Part Cards, YouTube Templates, A/B Poll PNG, Pick Next, Bulk Select & Multi-List Hit List
+* **Distinctive Planner Cards:** Color-coded top format ribbons (`🏆 HIT LIST`, `🎬 SUPERCUT`, `⚡ BITE`, `😂 FUNNY`) + dual-color ribbons for multi-format cards, layered stacked-deck edges, `PART X/Y` pills, and `P#` poster stamps.
+* **YouTube Packaging Speed-Ups:** Reusable YouTube Description Template in Settings with one-click **Copy YT Description** inside Packaging, plus **Export A/B PNG** in the Thumbnail Checker for Discord polls.
+* **Backlog & Board Power Tools:** Column sorting (`Hype`, `Shortest/Longest TTB`, `Release Date`, `Target Date`) on `Backlogged` & `Planned`, **`🎲 Pick Next`** game roller, and **`☑ Select`** bulk multi-select bar.
+* **Home & Journal:** **"📅 Releasing Soon"** strip on Home for Radar releases launching within 7 days, plus **📌 Pin to Top** and interactive Markdown checklists (`- [ ]`) in Journal.
+* **Multiple Hit List Profiles & Fixes:** Switch between named Hit Lists (*Main*, *GOTY*, *Horror*, etc.) in the Hit List sidebar, plus fixes for the **OLED Black** theme and Mobile Companion 5-tab layout.
+
 ### v2.4.0 — A/B Thumbnail Compare, Radar Calendar Reminders, `Ctrl+K`, OLED Black & Mobile Parity
 * **Thumbnail Checker:** Added **A/B Feed Compare** (V1/V2/V3 side-by-side in a mock YouTube Home grid), **YouTube Dark / Light Mode**, and **Grayscale + Squint Blur** readability checks.
 * **Game Radar:** Added platform filters (`PC`, `PlayStation`, `Xbox`, `Switch`), time window toggle (`30D` / `4 MO` / `1 YR`), **Quick Peek** summary modal, and one-click **`📅` Add to Calendar** release reminders.

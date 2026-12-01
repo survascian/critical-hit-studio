@@ -100,6 +100,7 @@
     e = e && typeof e === 'object' ? e : {};
     const now = Date.now();
     return { id: str(e.id, 16) || rid(), title: str(e.title, 120), date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : '', text: str(e.text, 60000),
+      pinned: !!e.pinned,
       games: [...new Set((Array.isArray(e.games) ? e.games : []).map((x) => str(x, 40)).filter(Boolean))].slice(0, 40),
       createdAt: Number.isFinite(+e.createdAt) && +e.createdAt > 0 ? +e.createdAt : now, updatedAt: Number.isFinite(+e.updatedAt) && +e.updatedAt > 0 ? +e.updatedAt : now };
   }

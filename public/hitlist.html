@@ -576,6 +576,18 @@ body.display-mode .vs-dock, body.presentation-mode .vs-dock { display: none !imp
         <details class="bc-sec" open>
           <summary><span>Launch &amp; Queue</span></summary>
           <div class="bc-body">
+            <div class="bc-card">
+              <div class="bc-subhead">
+                <span>Active List / Profile</span>
+              </div>
+              <select id="hlProfileSelect" onchange="switchHitListProfile(this.value)" class="bc-sel"></select>
+              <div class="bc-grid3">
+                <button onclick="createHitListProfile()" class="bc-btn">+ New</button>
+                <button onclick="renameHitListProfile()" class="bc-btn">Rename</button>
+                <button onclick="deleteHitListProfile()" class="bc-btn">Delete</button>
+              </div>
+            </div>
+
             <div class="bc-card accent">
               <div class="bc-subhead gold">
                 <span>Prepped Entry</span>
@@ -1448,6 +1460,7 @@ body.display-mode .vs-dock, body.presentation-mode .vs-dock { display: none !imp
     function saveGameListToStorage() {
       if (IS_DISPLAY) return;
       try { localStorage.setItem('chl_game_list', JSON.stringify(gameList)); } catch (e) { console.error('Failed to save list:', e); }
+      if (typeof syncActiveProfile === 'function') syncActiveProfile();
       scheduleBackup();
     }
 
@@ -2908,6 +2921,98 @@ body.display-mode .vs-dock, body.presentation-mode .vs-dock { display: none !imp
       activeCompare = null;
       closeModal('compareModal');
       applyCompareState({ a: a.item, b: b.item, stage: intro === 'both' ? 2 : 0, winner: '', intro, style }, true);
+    }
+
+    // =====================================================================
+    //  v2.5: MULTIPLE SAVED HIT LISTS / PROFILES
+    // =====================================================================
+    const HL_PROFILES_KEY = 'chl_hl_profiles_v1';
+    let hlProfilesState = null;
+
+    function loadProfilesStore() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(HL_PROFILES_KEY) || 'null');
+        if (raw && Array.isArray(raw.profiles) && raw.profiles.length) return raw;
+      } catch (e) {}
+      return {
+        activeId: 'main',
+        profiles: [{ id: 'main', name: 'Main Critical Hit List', list: Array.isArray(gameList) ? gameList : [], preLaunch: Array.isArray(preLaunch) ? preLaunch : [] }]
+      };
+    }
+    function saveProfilesStore() {
+      if (IS_DISPLAY || !hlProfilesState) return;
+      try { localStorage.setItem(HL_PROFILES_KEY, JSON.stringify(hlProfilesState)); } catch (e) {}
+    }
+    function syncActiveProfile() {
+      if (IS_DISPLAY || !hlProfilesState) return;
+      const p = hlProfilesState.profiles.find((x) => x.id === hlProfilesState.activeId);
+      if (p) {
+        p.list = Array.isArray(gameList) ? gameList : [];
+        p.preLaunch = Array.isArray(preLaunch) ? preLaunch : [];
+        saveProfilesStore();
+      }
+    }
+    function renderProfileSelect() {
+      const sel = $('hlProfileSelect');
+      if (!sel || !hlProfilesState) return;
+      sel.innerHTML = hlProfilesState.profiles.map((p) =>
+        `<option value="${vsEsc(p.id)}"${p.id === hlProfilesState.activeId ? ' selected' : ''}>${vsEsc(p.name)} (${(p.list || []).length})</option>`
+      ).join('');
+    }
+    function switchHitListProfile(id) {
+      if (IS_DISPLAY || !hlProfilesState) return;
+      syncActiveProfile();
+      const target = hlProfilesState.profiles.find((x) => x.id === id);
+      if (!target) return;
+      hlProfilesState.activeId = target.id;
+      gameList = (target.list || []).map(normalizeEntry);
+      preLaunch = (target.preLaunch || []).map(normalizeEntry);
+      preppedEntry = null;
+      saveProfilesStore();
+      try {
+        localStorage.setItem('chl_game_list', JSON.stringify(gameList));
+        localStorage.setItem('chl_prelaunch', JSON.stringify(preLaunch));
+      } catch (e) {}
+      renderBoard();
+      if (typeof renderPreLaunch === 'function') renderPreLaunch();
+      if (typeof updatePreppedUI === 'function') updatePreppedUI();
+      updateCountBadge();
+      renderProfileSelect();
+      send('list', { list: gameList });
+    }
+    function createHitListProfile() {
+      if (IS_DISPLAY || !hlProfilesState) return;
+      const name = prompt('New Hit List name (e.g. "2026 GOTY" or "Horror List"):');
+      if (!name || !name.trim()) return;
+      syncActiveProfile();
+      const id = 'p_' + Date.now().toString(36);
+      hlProfilesState.profiles.push({ id, name: name.trim().slice(0, 48), list: [], preLaunch: [] });
+      switchHitListProfile(id);
+    }
+    function renameHitListProfile() {
+      if (IS_DISPLAY || !hlProfilesState) return;
+      const cur = hlProfilesState.profiles.find((x) => x.id === hlProfilesState.activeId);
+      if (!cur) return;
+      const name = prompt('Rename Hit List:', cur.name);
+      if (!name || !name.trim()) return;
+      cur.name = name.trim().slice(0, 48);
+      saveProfilesStore();
+      renderProfileSelect();
+    }
+    function deleteHitListProfile() {
+      if (IS_DISPLAY || !hlProfilesState) return;
+      if (hlProfilesState.profiles.length <= 1) { alert('You must keep at least one Hit List.'); return; }
+      const cur = hlProfilesState.profiles.find((x) => x.id === hlProfilesState.activeId);
+      if (!cur || !confirm(`Delete "${cur.name}" and its ${(cur.list || []).length} entries?`)) return;
+      hlProfilesState.profiles = hlProfilesState.profiles.filter((x) => x.id !== cur.id);
+      const next = hlProfilesState.profiles[0];
+      hlProfilesState.activeId = '';
+      switchHitListProfile(next.id);
+    }
+    if (!IS_DISPLAY) {
+      hlProfilesState = loadProfilesStore();
+      syncActiveProfile();
+      renderProfileSelect();
     }
   </script>
 </body>

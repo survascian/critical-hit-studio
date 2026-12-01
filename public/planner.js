@@ -38,7 +38,7 @@ const safeUrl = (u) => (/^(\/media\/|https?:\/\/)/.test(u || '') ? u : '');
 // single quotes: the result is placed inside double-quoted style="" attributes
 const cssUrl = (u) => (safeUrl(u) ? `url('${safeUrl(u).replace(/['"<>\s]/g, (c) => encodeURIComponent(c))}')` : 'none');
 
-let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [] };
+let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [], ytDescTemplate: '' };
 const PL = CHL_PLAN;   // formats, scratchpad, recap, stuck/forecast, upload buffer (plan.js)
 let appSettings = { igdbConfigured: false, igdbClientId: '', igdbHasSecret: false, youtubeHasKey: false, theme: 'default', accentColor: '#e60000', showHitList: true, useScores: false, startPage: 'home' };
 const DEFAULT_OWNERSHIPS = [{ id: 'owned', label: 'Owned', color: '#2ECC71' }, { id: 'shanks', label: 'Shanks', color: '#FB923C' }];
@@ -111,7 +111,7 @@ $('confirmYes').onclick = () => { closeModal('confirmModal'); const cb = confirm
 function openModal(id) { $(id).classList.remove('hidden'); }
 function closeModal(id) { $(id).classList.add('hidden'); if (id === 'detailModal') { openId = null; renderBoard(); } }
 function closeTopModal() {
-  for (const id of ['confirmModal', 'cmdModal', 'radarPeekModal', 'wizardModal', 'artModal', 'sendModal', 'settingsModal', 'addModal', 'detailModal']) {
+  for (const id of ['confirmModal', 'cmdModal', 'pickNextModal', 'radarPeekModal', 'wizardModal', 'artModal', 'sendModal', 'settingsModal', 'addModal', 'detailModal']) {
     if ($(id) && !$(id).classList.contains('hidden')) { closeModal(id); return true; }
   }
   return false;
@@ -370,11 +370,19 @@ function cardEl(g) {
   </div>`;
   if (logo) fitLogo(logo);
   c.addEventListener('click', (e) => {
+    if (bulkMode) {
+      e.stopPropagation();
+      if (bulkSelected.has(g.id)) bulkSelected.delete(g.id); else bulkSelected.add(g.id);
+      c.classList.toggle('bulk-sel', bulkSelected.has(g.id));
+      renderBulkBar();
+      return;
+    }
     if (e.target.closest('[data-launch]')) { e.stopPropagation(); launchGame(g); return; }
     if (e.target.closest('[data-open="script"]')) { e.stopPropagation(); openScriptTarget(g.scriptUrl); return; }
     if (e.target.closest('[data-open="folder"]')) { e.stopPropagation(); openProjectFolder(g.projectFolder); return; }
     openDetail(g.id);
   });
+  if (bulkMode && bulkSelected.has(g.id)) c.classList.add('bulk-sel');
   return c;
 }
 
@@ -432,6 +440,72 @@ $('qFilterBar').addEventListener('change', (e) => {
   else if (e.target.id === 'qSeriesSel') { qSeries = e.target.value; renderBoardView(); }
 });
 
+let colSorts = (() => {
+  try { return Object.assign({ Backlogged: 'manual', Planned: 'manual' }, JSON.parse(localStorage.getItem('chl_col_sorts') || '{}')); }
+  catch (e) { return { Backlogged: 'manual', Planned: 'manual' }; }
+})();
+let bulkMode = false;
+const bulkSelected = new Set();
+
+function sortStageGames(games, mode) {
+  if (!mode || mode === 'manual') return games;
+  const arr = games.slice();
+  const beatOf = (g) => (g.ttb && (g.ttb.normally || g.ttb.hastily || g.ttb.completely)) || 0;
+  if (mode === 'hype') return arr.sort((a, b) => (Number(b.hype) || 0) - (Number(a.hype) || 0));
+  if (mode === 'ttb_asc') return arr.sort((a, b) => (beatOf(a) || 9999) - (beatOf(b) || 9999));
+  if (mode === 'ttb_desc') return arr.sort((a, b) => beatOf(b) - beatOf(a));
+  if (mode === 'release') return arr.sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')));
+  if (mode === 'due') return arr.sort((a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')));
+  return arr;
+}
+
+function renderBulkBar() {
+  const bar = $('bulkBar');
+  if (!bar) return;
+  if (!bulkMode || bulkSelected.size === 0) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+  bar.classList.remove('hidden');
+  const stageOpts = STAGES.map((s) => `<option value="${esc(s.id)}">${esc(s.id)}</option>`).join('');
+  const fmtOpts = formatsOf().map((f) => `<option value="${esc(f.id)}">${esc(f.label)}</option>`).join('');
+  bar.innerHTML = `
+    <b>${bulkSelected.size} SELECTED</b>
+    <select id="bulkStageSel" class="field"><option value="">Move to stage…</option>${stageOpts}</select>
+    <select id="bulkFmtSel" class="field"><option value="">Set format…</option>${fmtOpts}</select>
+    <button type="button" class="btn" id="bulkShelveBtn">Shelve</button>
+    <button type="button" class="btn" id="bulkClearBtn">Clear</button>
+    <button type="button" class="btn primary" id="bulkDoneBtn">Done</button>`;
+  $('bulkStageSel').onchange = (e) => {
+    const st = e.target.value; if (!st) return;
+    let n = 0;
+    bulkSelected.forEach((id) => { const g = findGame(id); if (g && setStage(g, st)) n++; });
+    bulkSelected.clear(); save(true); renderBoard(); renderBulkBar();
+    toast(`Moved ${n} game${n === 1 ? '' : 's'} to ${st}`);
+  };
+  $('bulkFmtSel').onchange = (e) => {
+    const fid = e.target.value; if (!fid) return;
+    let n = 0;
+    bulkSelected.forEach((id) => { const g = findGame(id); if (g) { g.formats = [fid]; g.format = fid; g.updatedAt = Date.now(); n++; } });
+    bulkSelected.clear(); save(true); renderBoard(); renderBulkBar();
+    toast(`Updated format on ${n} game${n === 1 ? '' : 's'}`);
+  };
+  $('bulkShelveBtn').onclick = () => {
+    let n = 0;
+    bulkSelected.forEach((id) => { const g = findGame(id); if (g && setStage(g, 'Shelved')) n++; });
+    bulkSelected.clear(); save(true); renderBoard(); renderBulkBar();
+    toast(`Shelved ${n} game${n === 1 ? '' : 's'}`);
+  };
+  $('bulkClearBtn').onclick = () => { bulkSelected.clear(); renderBoardView(); renderBulkBar(); };
+  $('bulkDoneBtn').onclick = () => { setBulkMode(false); };
+}
+
+function setBulkMode(on) {
+  bulkMode = !!on;
+  if (!bulkMode) bulkSelected.clear();
+  document.body.classList.toggle('bulk-mode', bulkMode);
+  if ($('bulkToggle')) $('bulkToggle').classList.toggle('on', bulkMode);
+  renderBoardView();
+  renderBulkBar();
+}
+
 function renderBoardView() {
   renderQuickFilters();
   const board = $('board');
@@ -439,11 +513,27 @@ function renderBoardView() {
   board.innerHTML = '';
   STAGES.forEach((st) => {
     if (hideArchived && ARCHIVED.includes(st.id)) return;
-    const games = state.games.filter((g) => g.stage === st.id);
+    const rawGames = state.games.filter((g) => g.stage === st.id);
+    const sortMode = (st.id === 'Backlogged' || st.id === 'Planned') ? (colSorts[st.id] || 'manual') : 'manual';
+    const games = sortStageGames(rawGames, sortMode);
     const col = document.createElement('section');
     col.className = 'column'; col.style.setProperty('--stage', st.color);
-    col.innerHTML = `<header class="col-head"><h2>${st.id}</h2><span class="col-count">${games.length}</span><button class="col-add" title="Add a game to ${st.id}" aria-label="Add a game to ${st.id}">+</button></header><div class="col-list" data-stage="${st.id}"></div>`;
+    const sortHtml = (st.id === 'Backlogged' || st.id === 'Planned') ? `<select class="col-sort" data-col-sort="${st.id}" title="Sort ${st.id}">
+      <option value="manual"${sortMode === 'manual' ? ' selected' : ''}>Manual</option>
+      <option value="hype"${sortMode === 'hype' ? ' selected' : ''}>🔥 Hype</option>
+      <option value="ttb_asc"${sortMode === 'ttb_asc' ? ' selected' : ''}>⏱ Shortest</option>
+      <option value="ttb_desc"${sortMode === 'ttb_desc' ? ' selected' : ''}>⏱ Longest</option>
+      <option value="release"${sortMode === 'release' ? ' selected' : ''}>📅 Newest</option>
+      <option value="due"${sortMode === 'due' ? ' selected' : ''}>🎯 Target</option>
+    </select>` : '';
+    col.innerHTML = `<header class="col-head"><h2>${st.id}</h2>${sortHtml}<span class="col-count">${games.length}</span><button class="col-add" title="Add a game to ${st.id}" aria-label="Add a game to ${st.id}">+</button></header><div class="col-list" data-stage="${st.id}"></div>`;
     col.querySelector('.col-add').onclick = () => openAdd(st.id);
+    const selSort = col.querySelector('.col-sort');
+    if (selSort) selSort.onchange = () => {
+      colSorts[st.id] = selSort.value;
+      try { localStorage.setItem('chl_col_sorts', JSON.stringify(colSorts)); } catch (e) {}
+      renderBoardView();
+    };
     const list = col.querySelector('.col-list');
     games.forEach((g) => {
       const c = cardEl(g);
@@ -456,12 +546,15 @@ function renderBoardView() {
       list.appendChild(c);
     });
     board.appendChild(col);
-    new Sortable(list, { group: 'cards', animation: 160, ghostClass: 'ghost', chosenClass: 'chosen', delay: 120, delayOnTouchOnly: true, onEnd: () => setTimeout(onDragEnd, 0) });
+    if (!bulkMode) {
+      new Sortable(list, { group: 'cards', animation: 160, ghostClass: 'ghost', chosenClass: 'chosen', delay: 120, delayOnTouchOnly: true, onEnd: () => setTimeout(onDragEnd, 0) });
+    }
   });
   const empty = state.games.length === 0;
   $('emptyState').classList.toggle('hidden', !empty);
   $('emptyImportYt').classList.toggle('hidden', !(appSettings.youtubeHasKey && appSettings.youtubeChannel));
   $('board').style.visibility = empty ? 'hidden' : 'visible';
+  renderBulkBar();
 }
 
 // Rebuild the master order from what is on screen (cards hidden by the filter stay in the DOM, so nothing is lost)
@@ -1029,6 +1122,11 @@ function buildIcs() {
     L.push('BEGIN:VEVENT', 'UID:chl-' + g.id + '@critical-hit-studio', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + gcalDate(d), 'DTEND;VALUE=DATE:' + gcalDate(addDays(d, 1)),
       'SUMMARY:' + icsEsc(g.stage === 'Published' ? g.name + ' (published)' : eventTitle(g)), 'DESCRIPTION:' + icsEsc('Stage: ' + g.stage + (g.dueDate ? '' : ' (publish date)')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   });
+  (Array.isArray(state.releaseWatches) ? state.releaseWatches : []).forEach((w) => {
+    if (!w || !w.releaseDate) return;
+    L.push('BEGIN:VEVENT', 'UID:chl-rel-' + w.igdbId + '@critical-hit-studio', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + gcalDate(w.releaseDate), 'DTEND;VALUE=DATE:' + gcalDate(addDays(w.releaseDate, 1)),
+      'SUMMARY:' + icsEsc('Game Release: ' + w.name), 'DESCRIPTION:' + icsEsc('Tracked from Critical Hit Studio Radar.'), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+  });
   const c = cadenceOf(); const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   PL.nextSlots(c.days, todayIso(), 7).slice(0, c.days.length).forEach((d) => {
     const wd = new Date(d + 'T00:00:00').getDay();
@@ -1043,24 +1141,51 @@ function exportIcs() {
   toast(`Saved ${n} event${n === 1 ? '' : 's'}. In Google Calendar choose Settings, Import & export, then pick critical-hit-studio.ics`, { label: 'OPEN IMPORT PAGE', fn: () => window.open('https://calendar.google.com/calendar/u/0/r/settings/export', '_blank', 'noopener') }, 15000);
 }
 
-// ------------------------------------------------------------------ journal (1.8)
-let jrSel = null, jrFilter = '';
+// ------------------------------------------------------------------ journal (1.8 + v2.5 pins & checklists)
+let jrSel = null, jrFilter = '', jrMode = 'edit';
 const jrOf = (id) => (state.journal || []).find((e) => e.id === id);
 const jrTouch = (e) => { e.updatedAt = Date.now(); save(false); };
 function jrWords(t) { const n = (String(t).trim().match(/\S+/g) || []).length; return n + (n === 1 ? ' word' : ' words'); }
 function jrDateLabel(iso) { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? 'No date' : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
 function jrItemsHtml() {
   const q = jrFilter.trim().toLowerCase();
-  const list = PL.sortJournal(state.journal || []).filter((e) => !q || [e.title, e.text, ...(e.games || []).map((id) => (findGame(id) || {}).name || '')].join(' ').toLowerCase().includes(q));
-  return list.map((e) => `<button type="button" class="jr-item${e.id === jrSel ? ' on' : ''}" data-id="${esc(e.id)}"><b>${esc(e.title || 'Untitled entry')}</b><span class="jr-date">${esc(jrDateLabel(e.date))}</span><span class="jr-snip">${esc(e.text.replace(/\s+/g, ' ').slice(0, 90))}</span>${(e.games || []).length ? `<span class="jr-n">🎮 ${e.games.length}</span>` : ''}</button>`).join('') || `<div class="muted small jr-none">${q ? 'No entries match.' : 'No entries yet. Press New entry.'}</div>`;
+  const list = PL.sortJournal(state.journal || [])
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
+    .filter((e) => !q || [e.title, e.text, ...(e.games || []).map((id) => (findGame(id) || {}).name || '')].join(' ').toLowerCase().includes(q));
+  return list.map((e) => `<button type="button" class="jr-item${e.id === jrSel ? ' on' : ''}" data-id="${esc(e.id)}"><b>${e.pinned ? '<span class="jr-pin-ico" title="Pinned">📌</span>' : ''}${esc(e.title || 'Untitled entry')}</b><span class="jr-date">${esc(jrDateLabel(e.date))}</span><span class="jr-snip">${esc(e.text.replace(/\s+/g, ' ').slice(0, 90))}</span>${(e.games || []).length ? `<span class="jr-n">🎮 ${e.games.length}</span>` : ''}</button>`).join('') || `<div class="muted small jr-none">${q ? 'No entries match.' : 'No entries yet. Press New entry.'}</div>`;
+}
+function jrPreviewHtml(text) {
+  const lines = String(text || '').split('\n');
+  if (!lines.some((l) => l.trim())) return '<div class="muted small">Nothing written yet.</div>';
+  return lines.map((line, idx) => {
+    const chk = /^\s*[-*]\s*\[([ xX])\]\s*(.*)$/.exec(line);
+    if (chk) {
+      const done = chk[1].toLowerCase() === 'x';
+      return `<label class="jr-chk-row${done ? ' done' : ''}"><input type="checkbox" data-jr-chk="${idx}" ${done ? 'checked' : ''}><span>${esc(chk[2])}</span></label>`;
+    }
+    const bul = /^\s*[-*]\s+(.*)$/.exec(line);
+    if (bul) return `<div class="jr-bullet">${esc(bul[1])}</div>`;
+    if (!line.trim()) return '<div style="height:6px"></div>';
+    return `<div>${esc(line)}</div>`;
+  }).join('');
 }
 function jrEditorHtml(e) {
   const linked = (e.games || []).map((id) => findGame(id)).filter(Boolean);
   const free = state.games.filter((g) => !(e.games || []).includes(g.id)).sort((a, b) => a.name.localeCompare(b.name));
   return `<div class="jr-row"><input id="jrTitle" class="field jr-title" maxlength="120" placeholder="Title" value="${esc(e.title)}"><input id="jrDate" class="field" type="date" value="${esc(e.date)}" title="Defaults to the day you started the entry"></div>
+    <div class="jr-tools">
+      <button type="button" id="jrPinBtn" class="btn${e.pinned ? ' primary' : ''}" title="Pin note to top of Journal">${e.pinned ? '📌 Pinned' : '📌 Pin'}</button>
+      <button type="button" id="jrAddChkBtn" class="btn" title="Insert a markdown checklist item">- [ ] Checklist</button>
+      <div class="seg" style="margin-left:auto" role="group" aria-label="Journal view">
+        <button type="button" id="jrModeEdit" class="${jrMode === 'edit' ? 'on' : ''}">EDIT</button>
+        <button type="button" id="jrModePrev" class="${jrMode === 'preview' ? 'on' : ''}">CHECKLIST VIEW</button>
+      </div>
+    </div>
     <div class="jr-games"><span class="fg-title">Games</span>${linked.map((g) => `<span class="jr-chip"><button type="button" class="jr-open" data-open="${esc(g.id)}" title="Open ${esc(g.name)}">${esc(g.name)}</button><button type="button" class="jr-x" data-unlink="${esc(g.id)}" aria-label="Unlink ${esc(g.name)}">×</button></span>`).join('')}
       <select id="jrAddGame" class="field" aria-label="Link a game"><option value="">+ Link a game…</option>${free.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></div>
-    <textarea id="jrText" class="field jr-text" placeholder="What happened in the studio today? Ideas, what's stalling, what worked…">${esc(e.text)}</textarea>
+    ${jrMode === 'preview'
+      ? `<div class="jr-preview" id="jrPreview">${jrPreviewHtml(e.text)}</div>`
+      : `<textarea id="jrText" class="field jr-text pl-notes" placeholder="What happened in the studio today? Use - [ ] for interactive checklists…">${esc(e.text)}</textarea>`}
     <div class="jr-foot"><span id="jrCount" class="muted small">${jrWords(e.text)}</span><span id="jrSaved" class="muted small"></span><button type="button" id="jrDel" class="btn danger">Delete entry</button></div>`;
 }
 function renderJournal() {
@@ -1071,7 +1196,7 @@ function renderJournal() {
 }
 function jrNew(gameId) {
   const e = PL.normJournal({ id: PL.rid(), date: todayIso(), createdAt: Date.now(), games: gameId ? [gameId] : [], title: gameId && findGame(gameId) ? findGame(gameId).name : '' });
-  state.journal = [e].concat(state.journal || []); jrSel = e.id; save(false);
+  state.journal = [e].concat(state.journal || []); jrSel = e.id; jrMode = 'edit'; save(false);
   view = 'journal'; try { localStorage.setItem('chl_view', view); } catch (x) { /* ignore */ }
   if (!$('detailModal').classList.contains('hidden')) closeModal('detailModal'); else renderBoard();
   { const t = $('jrTitle'); if (t) t.focus(); }
@@ -1083,6 +1208,16 @@ $('journalView').addEventListener('click', (ev) => {
   const e = jrOf(jrSel);
   const op = t.closest('[data-open]'); if (op) return openDetail(op.dataset.open);
   const un = t.closest('[data-unlink]'); if (un && e) { e.games = e.games.filter((x) => x !== un.dataset.unlink); jrTouch(e); renderJournal(); return; }
+  if (t.closest('#jrPinBtn') && e) { e.pinned = !e.pinned; jrTouch(e); renderJournal(); return; }
+  if (t.closest('#jrModeEdit')) { jrMode = 'edit'; renderJournal(); return; }
+  if (t.closest('#jrModePrev')) { jrMode = 'preview'; renderJournal(); return; }
+  if (t.closest('#jrAddChkBtn') && e) {
+    jrMode = 'edit';
+    e.text = (e.text && !e.text.endsWith('\n') ? e.text + '\n' : (e.text || '')) + '- [ ] ';
+    jrTouch(e); renderJournal();
+    const ta = $('jrText'); if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; }
+    return;
+  }
   if (t.closest('#jrDel') && e) confirmBox('Delete this journal entry?', 'DELETE', () => { state.journal = state.journal.filter((x) => x.id !== e.id); jrSel = null; save(true); renderJournal(); toast('Entry deleted'); });
 });
 $('journalView').addEventListener('input', (ev) => {
@@ -1093,7 +1228,18 @@ $('journalView').addEventListener('input', (ev) => {
   jrTouch(e); $('jrItems').innerHTML = jrItemsHtml(); const s2 = $('jrSaved'); if (s2) s2.textContent = 'Saved';
 });
 $('journalView').addEventListener('change', (ev) => {
-  if (ev.target.id !== 'jrAddGame') return; const e = jrOf(jrSel); const id = ev.target.value; if (!e || !id) return;
+  const e = jrOf(jrSel); if (!e) return;
+  if (ev.target.dataset && ev.target.dataset.jrChk != null) {
+    const idx = +ev.target.dataset.jrChk;
+    const lines = String(e.text || '').split('\n');
+    if (lines[idx] != null) {
+      lines[idx] = lines[idx].replace(/\[([ xX])\]/, ev.target.checked ? '[x]' : '[ ]');
+      e.text = lines.join('\n');
+      jrTouch(e); renderJournal();
+    }
+    return;
+  }
+  if (ev.target.id !== 'jrAddGame') return; const id = ev.target.value; if (!id) return;
   e.games = (e.games || []).concat(id); jrTouch(e); renderJournal();
 });
 $('dJournalIt').onclick = () => { const g = findGame(openId); if (g) jrNew(g.id); };
@@ -1806,6 +1952,7 @@ function openSettings(tab) {
   if ($('setStartPage')) $('setStartPage').value = appSettings.startPage || 'home';
   $('setShowHitList').checked = appSettings.showHitList !== false;
   $('setUseScores').checked = !!appSettings.useScores;
+  if ($('ytDescTpl')) $('ytDescTpl').value = state.ytDescTemplate || DEFAULT_YT_DESC;
   renderFormatSettings(); renderOwnershipSettings();
   $('setId').value = appSettings.igdbClientId || ''; $('setSecret').value = '';
   $('setSecret').placeholder = appSettings.igdbHasSecret ? '•••••••• saved (leave blank to keep)' : 'Paste your Client Secret';
@@ -2030,7 +2177,7 @@ document.addEventListener('keydown', (e) => {
   try {
     const doc = await api('/api/planner');
     let migrated = false;
-    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], games: (doc.games || []).map((g) => {
+    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], ytDescTemplate: typeof doc.ytDescTemplate === 'string' ? doc.ytDescTemplate : '', games: (doc.games || []).map((g) => {
       const game = Object.assign({ stage: 'Backlogged', developers: [], genres: [], platforms: [], publishers: [], hype: 0, hoursPlayed: 0 }, g);
       // "Played on" used to be free text; it is now one of the platform ids. Convert old values once.
       if (game.playedOn && !P.byId(game.playedOn)) {
@@ -2472,7 +2619,7 @@ function renderThumbnailPage() {
           ${verTabs ? `<div class="row">${verTabs}</div>` : ''}
         </div>
         <div class="row">
-          ${g ? `<button type="button" class="btn primary" id="tcWinBtn">${sel.isWinner ? '★ WINNER' : 'SET AS WINNER'}</button><button type="button" class="btn" id="tcOpenGameBtn">Open Game</button>` : `<button type="button" class="btn danger" id="tcDelStandalone">Remove</button>`}
+          ${g ? `<button type="button" class="btn" id="tcExportAbBtn" title="Download a single PNG comparing your thumbnail versions for Discord polls">Export A/B PNG</button><button type="button" class="btn primary" id="tcWinBtn">${sel.isWinner ? '★ WINNER' : 'SET AS WINNER'}</button><button type="button" class="btn" id="tcOpenGameBtn">Open Game</button>` : `<button type="button" class="btn danger" id="tcDelStandalone">Remove</button>`}
         </div>
       </div>
       <div class="tc-layout">
@@ -2602,6 +2749,9 @@ function renderThumbnailPage() {
   if ($('tcOpenGameBtn') && sel && sel.game) {
     $('tcOpenGameBtn').onclick = () => openDetail(sel.game.id);
   }
+  if ($('tcExportAbBtn') && sel && sel.game) {
+    $('tcExportAbBtn').onclick = () => exportAbPollPng(sel.game);
+  }
   if ($('tcDelStandalone') && sel && sel.standalone) {
     $('tcDelStandalone').onclick = () => {
       state.standaloneThumbs = (state.standaloneThumbs || []).filter((x) => x.id !== sel.standalone.id);
@@ -2687,6 +2837,19 @@ function renderHome() {
     return `<button type="button" class="home-tile" data-home-nav="${t.view}" style="--tile-c:${t.color}">${inner}</button>`;
   }).join('');
 
+  const soonReleases = (Array.isArray(state.releaseWatches) ? state.releaseWatches : [])
+    .map((w) => {
+      if (!w || !w.releaseDate) return null;
+      const diff = Math.round((new Date(w.releaseDate + 'T00:00:00') - new Date(todayIso() + 'T00:00:00')) / 86400000);
+      return (diff >= 0 && diff <= 7) ? { w, diff } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.diff - b.diff);
+  const relStripHtml = soonReleases.length ? `<div class="home-rel-strip">
+    <span class="home-rel-lbl">📅 Releasing Soon</span>
+    <div class="home-rel-list">${soonReleases.map(({ w, diff }) => `<button type="button" class="home-rel-chip" data-home-rel="${esc(w.igdbId)}"><b>${diff === 0 ? 'TODAY' : `IN ${diff}D`}</b><span>${esc(w.name)}</span></button>`).join('')}</div>
+  </div>` : '';
+
   root.innerHTML = `<div class="home-inner">
     <div class="home-top">
       <div class="home-brand">
@@ -2702,6 +2865,8 @@ function renderHome() {
         <button type="button" class="btn icon" id="homeSettingsBtn" title="Settings" aria-label="Settings">⚙</button>
       </div>
     </div>
+
+    ${relStripHtml}
 
     <div>
       <div class="home-sec-head">
@@ -2728,6 +2893,12 @@ function renderHome() {
   });
   root.querySelectorAll('[data-home-add]').forEach((b) => {
     b.onclick = () => openAdd(b.dataset.homeAdd);
+  });
+  root.querySelectorAll('[data-home-rel]').forEach((b) => {
+    b.onclick = () => {
+      const w = (state.releaseWatches || []).find((x) => String(x.igdbId) === b.dataset.homeRel);
+      if (w) openRadarPeek(w);
+    };
   });
   root.querySelectorAll('[data-home-nav]').forEach((b) => {
     b.onclick = () => {
@@ -3101,6 +3272,7 @@ function renderCmdList(q) {
     { label: 'Go to Game Radar', sub: 'Page', run: () => { view = 'radar'; renderBoard(); } },
     ...(appSettings.showHitList !== false ? [{ label: 'Go to Critical Hit List', sub: 'Page', run: () => { location.href = '/hitlist'; } }] : []),
     { label: '+ Add New Game', sub: 'Action', run: () => openAdd('Backlogged') },
+    { label: '🎲 Pick Next Game to Play', sub: 'Action', run: () => openPickNext() },
     { label: 'Open Settings', sub: 'Action', run: () => openSettings() }
   ];
   const games = state.games.map((g) => ({
@@ -3129,3 +3301,164 @@ if ($('cmdInput')) {
     else if (e.key === 'Enter') { e.preventDefault(); const it = cmdItems[cmdIdx]; closeModal('cmdModal'); if (it) it.run(); }
   });
 }
+
+// ------------------------------------------------------------------ v2.5: YouTube Description Template
+const DEFAULT_YT_DESC = `{title}
+
+Game: {game} ({year})
+Developer: {studio}
+Played on: {platform}
+
+---
+Thanks for watching! Subscribe for more gaming videos.`;
+
+function fillYtDesc(g) {
+  const tpl = (state.ytDescTemplate && state.ytDescTemplate.trim()) ? state.ytDescTemplate : DEFAULT_YT_DESC;
+  const p = planOf(g);
+  const winTitle = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || g.name || '';
+  const fmts = PL.gameFormats(g).map((fid) => (formatById(fid) || {}).label || fid).join(' / ');
+  const map = {
+    '{title}': winTitle,
+    '{game}': g.name || '',
+    '{studio}': studioOf(g) || '',
+    '{platform}': P.label(g.playedOn, 'full') || (g.platforms && g.platforms[0]) || '',
+    '{year}': yearOf(g) || '',
+    '{format}': fmts,
+    '{part}': g.part > 0 ? `Part ${g.part}` : ''
+  };
+  let out = tpl;
+  Object.entries(map).forEach(([k, v]) => { out = out.split(k).join(v); });
+  return out;
+}
+
+if ($('ytDescTpl')) {
+  $('ytDescTpl').addEventListener('input', (e) => { state.ytDescTemplate = e.target.value; save(false); });
+}
+if ($('ytDescReset')) {
+  $('ytDescReset').onclick = () => { state.ytDescTemplate = ''; if ($('ytDescTpl')) $('ytDescTpl').value = DEFAULT_YT_DESC; save(true); toast('Description template reset'); };
+}
+if ($('plCopyDescBtn')) {
+  $('plCopyDescBtn').onclick = () => {
+    const g = findGame(openId); if (!g) return;
+    const text = fillYtDesc(g);
+    navigator.clipboard.writeText(text).then(() => toast('YouTube description copied to clipboard!')).catch(() => toast('Could not access clipboard'));
+  };
+}
+
+// ------------------------------------------------------------------ v2.5: Export A/B Thumbnail Poll PNG
+async function exportAbPollPng(g) {
+  const p = planOf(g);
+  const thumbs = p.thumbs.map((src, i) => ({ src: safeUrl(src), idx: i })).filter((x) => x.src);
+  if (!thumbs.length) { toast('Attach at least one thumbnail first.'); return; }
+  const loadImg = (url) => new Promise((res) => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => res(im); im.onerror = () => res(null); im.src = url;
+  });
+  const imgs = (await Promise.all(thumbs.map((t) => loadImg(t.src)))).map((im, k) => ({ im, idx: thumbs[k].idx })).filter((x) => x.im);
+  if (!imgs.length) { toast('Could not render thumbnail images.'); return; }
+
+  const count = imgs.length;
+  const pad = 28, gap = 22, headH = 68;
+  const cardW = count === 1 ? 640 : (count === 2 ? 540 : 400);
+  const cardH = Math.round(cardW * 9 / 16);
+  const W = pad * 2 + cardW * count + gap * (count - 1);
+  const H = headH + cardH + pad + 44;
+
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#0f0f0f'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#f1f1f1'; ctx.font = '700 22px system-ui, Segoe UI, sans-serif';
+  const titleTxt = (tcState.titleText || '').trim() || g.name || 'Thumbnail Poll';
+  ctx.fillText(titleTxt.slice(0, 82), pad, 42);
+
+  imgs.forEach(({ im, idx }, k) => {
+    const x = pad + k * (cardW + gap);
+    const y = headH;
+    ctx.drawImage(im, x, y, cardW, cardH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, cardW, cardH);
+    // Label pill below each version
+    ctx.fillStyle = '#ffc700'; ctx.font = '800 18px system-ui, Segoe UI, sans-serif';
+    ctx.fillText(`VERSION ${idx + 1}`, x, y + cardH + 28);
+  });
+
+  const slug = String(g.name || 'poll').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'poll';
+  const a = document.createElement('a');
+  a.href = cv.toDataURL('image/png');
+  a.download = `ab-poll-${slug}.png`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`Saved ab-poll-${slug}.png`);
+}
+
+// ------------------------------------------------------------------ v2.5: "What Should I Play Next?" Picker
+const pickNextState = { own: '', fmt: '', maxH: 0, pickedId: '' };
+function openPickNext() {
+  renderPickNext();
+  openModal('pickNextModal');
+}
+function renderPickNext() {
+  const box = $('pickNextBody');
+  if (!box) return;
+  const pool = state.games.filter((g) => (g.stage === 'Backlogged' || g.stage === 'Planned') &&
+    (!pickNextState.own || g.ownership === pickNextState.own) &&
+    (!pickNextState.fmt || PL.gameFormats(g).includes(pickNextState.fmt)) &&
+    (!pickNextState.maxH || ((g.ttb && (g.ttb.normally || g.ttb.hastily)) || 999) <= pickNextState.maxH)
+  );
+  const picked = pool.find((g) => g.id === pickNextState.pickedId) || null;
+  const ownOpts = `<option value="">Any ownership</option>` + ownershipsOf().map((o) => `<option value="${esc(o.id)}"${pickNextState.own === o.id ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+  const fmtOpts = `<option value="">Any format</option>` + formatsOf().map((f) => `<option value="${esc(f.id)}"${pickNextState.fmt === f.id ? ' selected' : ''}>${esc(f.label)}</option>`).join('');
+
+  let resHtml = `<div class="muted small">Matches <b>${pool.length}</b> ${pool.length === 1 ? 'game' : 'games'} in Backlogged / Planned. Hit <b>Roll</b>!</div>`;
+  if (picked) {
+    const beat = picked.ttb && (picked.ttb.normally || picked.ttb.hastily || picked.ttb.completely);
+    const artStyle = safeUrl(picked.cover) ? `style="background-image:${cssUrl(picked.cover)}"` : '';
+    resHtml = `<div class="pn-card">
+      <div class="pn-cover" ${artStyle}>${safeUrl(picked.cover) ? '' : esc((picked.name || '?')[0].toUpperCase())}</div>
+      <div class="pn-info">
+        <div class="pn-name">${esc(picked.name)}</div>
+        <div class="muted small">${esc(studioOf(picked) || picked.stage)}${beat ? ` · ~${hrs(beat)} to beat` : ''}${picked.hype ? ' · ' + '🔥'.repeat(Math.min(5, Math.round(picked.hype))) : ''}</div>
+        <div class="row" style="margin:6px 0 0">
+          <button type="button" class="btn primary" id="pnStartRec">Move to Recording</button>
+          <button type="button" class="btn" id="pnOpen">Open Game</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  box.innerHTML = `
+    <div class="sheet-head"><h3>🎲 WHAT SHOULD I PLAY NEXT?</h3><button class="x" data-close>✕</button></div>
+    <div class="pn-filters">
+      <label>Ownership<select id="pnOwn" class="field">${ownOpts}</select></label>
+      <label>Format<select id="pnFmt" class="field">${fmtOpts}</select></label>
+      <label>Max Time-to-Beat<select id="pnMaxH" class="field">
+        <option value="0"${pickNextState.maxH === 0 ? ' selected' : ''}>Any length</option>
+        <option value="8"${pickNextState.maxH === 8 ? ' selected' : ''}>Short (≤ 8 hrs)</option>
+        <option value="15"${pickNextState.maxH === 15 ? ' selected' : ''}>Medium (≤ 15 hrs)</option>
+        <option value="30"${pickNextState.maxH === 30 ? ' selected' : ''}>Long (≤ 30 hrs)</option>
+      </select></label>
+    </div>
+    <div class="pn-result">${resHtml}</div>
+    <div class="row end" style="margin-top:14px">
+      <span class="muted small" style="margin-right:auto">${pool.length} eligible ${pool.length === 1 ? 'game' : 'games'}</span>
+      <button type="button" class="btn primary" id="pnRollBtn" ${pool.length ? '' : 'disabled'}>🎲 ROLL ${picked ? 'AGAIN' : ''}</button>
+    </div>`;
+
+  box.querySelector('[data-close]').onclick = () => closeModal('pickNextModal');
+  $('pnOwn').onchange = (e) => { pickNextState.own = e.target.value; pickNextState.pickedId = ''; renderPickNext(); };
+  $('pnFmt').onchange = (e) => { pickNextState.fmt = e.target.value; pickNextState.pickedId = ''; renderPickNext(); };
+  $('pnMaxH').onchange = (e) => { pickNextState.maxH = +e.target.value; pickNextState.pickedId = ''; renderPickNext(); };
+  $('pnRollBtn').onclick = () => {
+    if (!pool.length) return;
+    const choices = pool.length > 1 ? pool.filter((x) => x.id !== pickNextState.pickedId) : pool;
+    const pick = choices[Math.floor(Math.random() * choices.length)];
+    pickNextState.pickedId = pick.id;
+    renderPickNext();
+  };
+  if ($('pnOpen') && picked) $('pnOpen').onclick = () => { closeModal('pickNextModal'); openDetail(picked.id); };
+  if ($('pnStartRec') && picked) $('pnStartRec').onclick = () => {
+    setStage(picked, 'Recording'); save(true); renderBoard(); closeModal('pickNextModal');
+    toast(`Moved "${picked.name}" to Recording!`);
+  };
+}
+
+if ($('pickNextBtn')) $('pickNextBtn').onclick = openPickNext;
+if ($('bulkToggle')) $('bulkToggle').onclick = () => setBulkMode(!bulkMode);

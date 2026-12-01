@@ -345,10 +345,14 @@ function cardEl(g) {
   const hypeN = (show('hype') && g.hype > 0) ? Math.min(5, Math.max(0, Math.round(Number(g.hype)))) : 0;
   const launchTip = g.launchTarget ? 'Launch ' + g.name : 'Link a shortcut to launch this game';
   c.classList.toggle('has-launch', launchOn);
+  if (fmtObjs.length) {
+    c.classList.add('has-fmt');
+    c.style.setProperty('--fc', fmtObjs[0].color);
+  }
   const fmtBarHtml = showFmtBar ? `<div class="card-fmt-bar">
     <div class="card-fmt-tags">${fmtObjs.length
-      ? fmtObjs.map((fm) => `<span class="card-fmt-tag" style="--ftc:${esc(fm.color)}" title="Video format: ${esc(fm.label)}"><span class="card-fmt-ic">${fmtIconOf(fm.id)}</span>${esc(fm.short)}</span>`).join('<span class="card-fmt-plus">+</span>')
-      : '<span class="card-fmt-tag" style="--ftc:#94a3b8"><span class="card-fmt-ic">📚</span>SERIES</span>'}</div>
+      ? fmtObjs.map((fm) => `<span class="card-fmt-tag" style="--ftc:${esc(fm.color)}" title="Video format: ${esc(fm.label)}"><span class="card-fmt-dot"></span>${esc(fm.short)}</span>`).join('<span class="card-fmt-plus">·</span>')
+      : '<span class="card-fmt-tag" style="--ftc:#94a3b8"><span class="card-fmt-dot"></span>SERIES</span>'}</div>
     ${partNum > 0 ? `<span class="card-part-pill" title="Multi-part video: Part ${partNum}${partTotal > 1 ? ' of ' + partTotal : ''}">PART ${partNum}${partTotal > 1 ? '/' + partTotal : ''}</span>` : ''}
   </div>` : '';
   c.innerHTML = `${fmtBarHtml}<div class="card-body">
@@ -584,14 +588,22 @@ function renderBoardView() {
         stackEl.appendChild(spine);
 
         if (isFanned) {
-          // Lift off the board & fan out vertically in place (right-edge pivot: Part 1 top, middle, Part N bottom)
+          // Lift off the board & fan out vertically like playing cards (top card rotated CCW, middle straight & in front, bottom rotated CW)
           const fanList = document.createElement('div');
           fanList.className = 'part-fan-list';
-          const mid = (sortedParts.length - 1) / 2;
+          const n = sortedParts.length;
+          const mid = (n - 1) / 2;
+          const maxAng = n === 2 ? 9 : (n === 3 ? 13 : Math.min(16, 26 / n * mid));
           sortedParts.forEach((pg, i) => {
             const c = cardEl(pg);
-            const rot = ((i - mid) * 2.4).toFixed(1) + 'deg';
+            const norm = mid > 0 ? (i - mid) / mid : 0; // -1 (top) .. 0 (mid) .. +1 (bottom)
+            const rot = (norm * maxAng).toFixed(1) + 'deg';
+            const z = Math.round(10 - Math.abs(i - mid) * 2); // middle card sits cleanly in front!
+            const xOff = Math.round((1 - Math.abs(norm)) * 5) + 'px'; // middle card comes slightly forward!
             c.style.setProperty('--fan-rot', rot);
+            c.style.setProperty('--fan-z', String(z));
+            c.style.setProperty('--fan-x', xOff);
+            c.style.setProperty('--fan-mt', i === 0 ? '0px' : '-18px');
             c.style.setProperty('--fan-d', (i * 35) + 'ms');
             if (isDim(pg)) c.classList.add('dim');
             fanList.appendChild(c);

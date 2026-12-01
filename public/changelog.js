@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.5.3',
+      title: 'Playing-Card Vertical Fan & Subtle Format Eyebrow',
+      items: [
+        'Refined the Video Format indicator on board cards to a subtle 2px top accent hairline + quiet micro-label text (with a tiny colored dot, no pill box or heavy bar) so formats are clear without visual noise.',
+        'Upgraded the in-place multi-part card fan to match a real playing-card hand: cards overlap vertically with Part 1 angled upward behind, the middle part straight and forward in front, and the final part angled downward behind — hover any part to straighten and select it.'
+      ]
+    },
+    {
       version: '2.5.2',
       title: 'In-Place Vertical Card Fan & Unmistakable Video Format Badges',
       items: [

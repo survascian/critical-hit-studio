@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.5.4',
+      title: 'Anchored Smooth Card Fan Animation & Natural Part Layering',
+      items: [
+        'Multi-part card stacks now smoothly animate open and closed right in place without re-rendering the board or shifting the column — the left-edge fan button stays anchored right where you clicked, centered on the middle card.',
+        'Tightened the vertical overlap between fanned cards so they stay compact and close together like a real hand of playing cards.',
+        'Natural card layering: Part 1 is always on the top layer, Part 2 underneath, Part 3 underneath that (hover any card to bring it forward and select it).'
+      ]
+    },
+    {
       version: '2.5.3',
       title: 'Playing-Card Vertical Fan & Subtle Format Eyebrow',
       items: [

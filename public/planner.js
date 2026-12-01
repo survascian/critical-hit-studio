@@ -111,6 +111,8 @@ $('confirmYes').onclick = () => { closeModal('confirmModal'); const cb = confirm
 function openModal(id) { $(id).classList.remove('hidden'); }
 function closeModal(id) { $(id).classList.add('hidden'); if (id === 'detailModal') { openId = null; renderBoard(); } }
 function closeTopModal() {
+  const fan = document.getElementById('partFanOverlay');
+  if (fan) { fan.remove(); return true; }
   for (const id of ['confirmModal', 'cmdModal', 'pickNextModal', 'radarPeekModal', 'wizardModal', 'artModal', 'sendModal', 'settingsModal', 'addModal', 'detailModal']) {
     if ($(id) && !$(id).classList.contains('hidden')) { closeModal(id); return true; }
   }
@@ -506,6 +508,70 @@ function setBulkMode(on) {
   renderBulkBar();
 }
 
+const expandedStacks = new Set();
+function stackKeyOf(g, stage) {
+  if (!g || !(g.part > 0)) return '';
+  const base = g.igdbId ? ('igdb:' + g.igdbId) : ('name:' + String(g.name || '').trim().toLowerCase());
+  return stage + '|' + base;
+}
+
+function openPartFan(parts, st, skey) {
+  const old = document.getElementById('partFanOverlay');
+  if (old) old.remove();
+  const fmtIconOf = (id) => ({ hitlist: '🏆', bite: '⚡', supercut: '🎬', funny: '😂' }[id] || '▶');
+  const mid = (parts.length - 1) / 2;
+  const ov = document.createElement('div');
+  ov.id = 'partFanOverlay';
+  ov.className = 'fan-overlay';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.innerHTML = `
+    <div class="fan-head">
+      <h3>${esc(parts[0].name || 'Series')} · ${parts.length} Parts (${esc(st.id)})</h3>
+    </div>
+    <div class="fan-stage">${parts.map((g, i) => {
+      const fm = formatById(PL.gameFormats(g)[0]);
+      const fc = fm ? fm.color : st.color;
+      const rot = ((i - mid) * 4.2).toFixed(1) + 'deg';
+      const yOff = Math.round(Math.abs(i - mid) * 8) + 'px';
+      const pr = checkProgress(g, g.stage);
+      const artStyle = safeUrl(g.cover) ? `style="background-image:${cssUrl(g.cover)}"` : '';
+      return `<button type="button" class="fan-card" data-fan-id="${esc(g.id)}" style="--stage:${st.color};--fc:${esc(fc)};--fan-rot:${rot};--fan-y:${yOff};--fan-d:${i * 45}ms">
+        <div class="fan-card-top">
+          <span class="card-fmt-tag" style="--ftc:${esc(fc)}">${fm ? `${fmtIconOf(fm.id)} ${esc(fm.short)}` : '📚 SERIES'}</span>
+          <span class="card-part-pill">PART ${g.part}</span>
+        </div>
+        <div class="fan-card-body">
+          <div class="fan-card-cover" ${artStyle}>${safeUrl(g.cover) ? '' : esc((g.name || '?')[0].toUpperCase())}<span class="cover-part-stamp">P${g.part}</span></div>
+          <div class="fan-card-info">
+            <div class="fan-card-title">${esc(g.name)}</div>
+            <div class="muted small">${esc(studioOf(g) || st.id)}</div>
+            <div class="chips" style="margin-top:4px">
+              ${g.dueDate ? `<span class="chip due">${esc(g.dueDate)}</span>` : ''}
+              ${pr.total ? `<span class="chip tasks${pr.done === pr.total ? ' full' : ''}">TASKS ${pr.done}/${pr.total}</span>` : ''}
+              ${g.hoursPlayed > 0 ? `<span class="chip">PLAYED ${hrs(g.hoursPlayed)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+      </button>`;
+    }).join('')}</div>
+    <div class="fan-foot">
+      <button type="button" class="btn" id="fanExpandCol">Expand in column (to drag individually)</button>
+      <button type="button" class="btn primary" id="fanClose">Close</button>
+    </div>`;
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) ov.remove(); });
+  ov.querySelector('#fanClose').onclick = () => ov.remove();
+  ov.querySelector('#fanExpandCol').onclick = () => {
+    expandedStacks.add(skey);
+    ov.remove();
+    renderBoardView();
+  };
+  ov.querySelectorAll('[data-fan-id]').forEach((b) => {
+    b.onclick = () => { ov.remove(); openDetail(b.dataset.fanId); };
+  });
+  document.body.appendChild(ov);
+}
+
 function renderBoardView() {
   renderQuickFilters();
   const board = $('board');
@@ -535,14 +601,70 @@ function renderBoardView() {
       renderBoardView();
     };
     const list = col.querySelector('.col-list');
+
+    // Group multi-part cards (part > 0) of the same game in this column into a collapsible deck
+    const partGroups = new Map();
     games.forEach((g) => {
-      const c = cardEl(g);
+      const sk = stackKeyOf(g, st.id);
+      if (!sk) return;
+      if (!partGroups.has(sk)) partGroups.set(sk, []);
+      partGroups.get(sk).push(g);
+    });
+    const renderedStacks = new Set();
+
+    const isDim = (g) => {
       const fmtLabels = PL.gameFormats(g).map((fid) => (formatById(fid) || {}).label || '').join(' ');
       const missText = q && ![g.name, studioOf(g), g.series || '', (g.genres || []).join(' '), P.label(g.playedOn, 'full'), (g.platforms || []).join(' '), fmtLabels, g.part ? 'part ' + g.part : ''].join(' ').toLowerCase().includes(q);
       const missFmt = qFormat && !PL.gameFormats(g).includes(qFormat);
       const missPlat = qPlatform && g.playedOn !== qPlatform;
       const missSeries = qSeries && (g.series || '').trim() !== qSeries;
-      if (missText || missFmt || missPlat || missSeries) c.classList.add('dim');
+      return !!(missText || missFmt || missPlat || missSeries);
+    };
+
+    games.forEach((g) => {
+      const sk = stackKeyOf(g, st.id);
+      const grp = sk ? partGroups.get(sk) : null;
+      if (grp && grp.length >= 2 && !bulkMode) {
+        if (renderedStacks.has(sk)) return;
+        renderedStacks.add(sk);
+        const sortedParts = grp.slice().sort((a, b) => (a.part || 0) - (b.part || 0));
+        const allDim = sortedParts.every(isDim);
+        if (expandedStacks.has(sk)) {
+          const wrap = document.createElement('div');
+          wrap.className = 'part-stack-expanded';
+          if (allDim) wrap.classList.add('dim');
+          wrap.innerHTML = `<div class="part-stack-exp-head"><span>${esc(sortedParts[0].name)} · ${sortedParts.length} Parts</span><button type="button" class="link small" data-fold-stack="${esc(sk)}">Fold stack</button></div>`;
+          wrap.querySelector('[data-fold-stack]').onclick = () => { expandedStacks.delete(sk); renderBoardView(); };
+          sortedParts.forEach((pg) => {
+            const c = cardEl(pg);
+            if (isDim(pg)) c.classList.add('dim');
+            wrap.appendChild(c);
+          });
+          list.appendChild(wrap);
+          return;
+        }
+        // Collapsed stack: top card + clickable left-edge spine that fans out all parts
+        const stackEl = document.createElement('div');
+        stackEl.className = 'part-stack';
+        stackEl.dataset.stackIds = sortedParts.map((x) => x.id).join(',');
+        if (allDim) stackEl.classList.add('dim');
+        const spine = document.createElement('button');
+        spine.type = 'button';
+        spine.className = 'stack-spine';
+        spine.title = `Click to fan out ${sortedParts.length} parts of ${sortedParts[0].name}`;
+        spine.innerHTML = `<span class="stack-spine-n">${sortedParts.length}</span><span class="stack-spine-ic">☰</span>`;
+        spine.onclick = (ev) => { ev.stopPropagation(); openPartFan(sortedParts, st, sk); };
+        const topCard = cardEl(sortedParts[0]);
+        const pill = topCard.querySelector('.card-part-pill');
+        if (pill) pill.textContent = `${sortedParts.length} PARTS`;
+        stackEl.appendChild(spine);
+        stackEl.appendChild(topCard);
+        list.appendChild(stackEl);
+        return;
+      }
+
+      const c = cardEl(g);
+      if (isDim(g)) c.classList.add('dim');
       list.appendChild(c);
     });
     board.appendChild(col);
@@ -557,16 +679,25 @@ function renderBoardView() {
   renderBulkBar();
 }
 
-// Rebuild the master order from what is on screen (cards hidden by the filter stay in the DOM, so nothing is lost)
+// Rebuild the master order from what is on screen (cards hidden by the filter or inside stacks stay intact)
 function onDragEnd() {
   const byId = new Map(state.games.map((g) => [g.id, g]));
   const next = []; const seen = new Set(); const moved = [];
+  const pushGame = (id, stage) => {
+    const g = byId.get(id); if (!g || seen.has(g.id)) return;
+    if (setStage(g, stage)) moved.push(g);
+    next.push(g); seen.add(g.id);
+  };
   document.querySelectorAll('.col-list').forEach((list) => {
     const stage = list.dataset.stage;
     [...list.children].forEach((c) => {
-      const g = byId.get(c.dataset.id); if (!g) return;
-      if (setStage(g, stage)) moved.push(g);
-      next.push(g); seen.add(g.id);
+      if (c.dataset.stackIds) {
+        c.dataset.stackIds.split(',').forEach((id) => pushGame(id, stage));
+      } else if (c.classList.contains('part-stack-expanded')) {
+        c.querySelectorAll('.card[data-id]').forEach((sc) => pushGame(sc.dataset.id, stage));
+      } else if (c.dataset.id) {
+        pushGame(c.dataset.id, stage);
+      }
     });
   });
   state.games.forEach((g) => { if (!seen.has(g.id)) next.push(g); });   // games in hidden (archived) columns

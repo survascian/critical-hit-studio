@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.5.1',
+      title: 'Card Clipping Fix & Collapsible Multi-Part Card Stacks',
+      items: [
+        'Fixed a flexbox regression where columns with many cards squished and clipped card pills/studios instead of scrolling smoothly.',
+        'Combined multi-part videos of the same game in the same column into a single stacked card deck to declutter the board — click the left-edge spine on the stack to fan out all parts like a hand of cards and pick any part.'
+      ]
+    },
+    {
       version: '2.5.0',
       title: 'Distinctive Format & Part Cards, YouTube Templates, A/B Poll PNG, Pick Next, Bulk Select & Multi-List Hit List',
       items: [

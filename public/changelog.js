@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.5.6',
+      title: 'Fluid Card-Fan Transitions & App-Wide Motion Polish',
+      items: [
+        'Opening a multi-part card fan now smoothly fades out the redundant PART 1 / N PARTS badge & cover stamp, glides the play button left to clear the right-edge part bar, and smoothly scales down the game logo to fit.',
+        'Added fluid, hardware-accelerated transitions across the app (view switches, modal pop-ins, toast & bulk bar slide-ups, and tactile button/card hover & press feedback) with full prefers-reduced-motion support.'
+      ]
+    },
+    {
       version: '2.5.5',
       title: 'Floating Card Fan, Right-Edge Part Tabs & Tactile Hover Pull-Out',
       items: [

@@ -111,8 +111,7 @@ $('confirmYes').onclick = () => { closeModal('confirmModal'); const cb = confirm
 function openModal(id) { $(id).classList.remove('hidden'); }
 function closeModal(id) { $(id).classList.add('hidden'); if (id === 'detailModal') { openId = null; renderBoard(); } }
 function closeTopModal() {
-  const fan = document.getElementById('partFanOverlay');
-  if (fan) { fan.remove(); return true; }
+  if (fannedStacks.size) { fannedStacks.clear(); renderBoardView(); return true; }
   for (const id of ['confirmModal', 'cmdModal', 'pickNextModal', 'radarPeekModal', 'wizardModal', 'artModal', 'sendModal', 'settingsModal', 'addModal', 'detailModal']) {
     if ($(id) && !$(id).classList.contains('hidden')) { closeModal(id); return true; }
   }
@@ -330,7 +329,7 @@ function cardEl(g) {
     const sibParts = state.games.filter((x) => x.part > 0 && ((g.igdbId && x.igdbId === g.igdbId) || (normN && String(x.name || '').trim().toLowerCase() === normN)));
     partTotal = Math.max(partNum, sibParts.length);
   }
-  const showFmtBar = show('format') && (fmtObjs.length > 0 || partNum > 0);
+  const showFmtBar = fmtObjs.length > 0 || partNum > 0;
   const beat = g.ttb && (g.ttb.normally || g.ttb.hastily || g.ttb.completely);
   if (show('beat') && beat) chips.push(`<span class="chip" title="IGDB time to beat">BEAT ~${hrs(beat)}</span>`);
   if (show('played') && g.hoursPlayed > 0) chips.push(`<span class="chip">PLAYED ${hrs(g.hoursPlayed)}</span>`);
@@ -346,16 +345,7 @@ function cardEl(g) {
   const hypeN = (show('hype') && g.hype > 0) ? Math.min(5, Math.max(0, Math.round(Number(g.hype)))) : 0;
   const launchTip = g.launchTarget ? 'Launch ' + g.name : 'Link a shortcut to launch this game';
   c.classList.toggle('has-launch', launchOn);
-  c.classList.toggle('is-part', partNum > 0);
-  if (fmtObjs.length) {
-    c.classList.add('has-fmt');
-    c.style.setProperty('--fc', fmtObjs[0].color);
-    if (fmtObjs.length > 1) {
-      c.classList.add('multi-fmt');
-      c.style.setProperty('--fc2', fmtObjs[1].color);
-    }
-  }
-  const fmtBarHtml = showFmtBar ? `<div class="card-fmt-bar${fmtObjs.length > 1 ? ' multi' : ''}">
+  const fmtBarHtml = showFmtBar ? `<div class="card-fmt-bar">
     <div class="card-fmt-tags">${fmtObjs.length
       ? fmtObjs.map((fm) => `<span class="card-fmt-tag" style="--ftc:${esc(fm.color)}" title="Video format: ${esc(fm.label)}"><span class="card-fmt-ic">${fmtIconOf(fm.id)}</span>${esc(fm.short)}</span>`).join('<span class="card-fmt-plus">+</span>')
       : '<span class="card-fmt-tag" style="--ftc:#94a3b8"><span class="card-fmt-ic">📚</span>SERIES</span>'}</div>
@@ -508,68 +498,11 @@ function setBulkMode(on) {
   renderBulkBar();
 }
 
-const expandedStacks = new Set();
+const fannedStacks = new Set();
 function stackKeyOf(g, stage) {
   if (!g || !(g.part > 0)) return '';
   const base = g.igdbId ? ('igdb:' + g.igdbId) : ('name:' + String(g.name || '').trim().toLowerCase());
   return stage + '|' + base;
-}
-
-function openPartFan(parts, st, skey) {
-  const old = document.getElementById('partFanOverlay');
-  if (old) old.remove();
-  const fmtIconOf = (id) => ({ hitlist: '🏆', bite: '⚡', supercut: '🎬', funny: '😂' }[id] || '▶');
-  const mid = (parts.length - 1) / 2;
-  const ov = document.createElement('div');
-  ov.id = 'partFanOverlay';
-  ov.className = 'fan-overlay';
-  ov.setAttribute('role', 'dialog');
-  ov.setAttribute('aria-modal', 'true');
-  ov.innerHTML = `
-    <div class="fan-head">
-      <h3>${esc(parts[0].name || 'Series')} · ${parts.length} Parts (${esc(st.id)})</h3>
-    </div>
-    <div class="fan-stage">${parts.map((g, i) => {
-      const fm = formatById(PL.gameFormats(g)[0]);
-      const fc = fm ? fm.color : st.color;
-      const rot = ((i - mid) * 4.2).toFixed(1) + 'deg';
-      const yOff = Math.round(Math.abs(i - mid) * 8) + 'px';
-      const pr = checkProgress(g, g.stage);
-      const artStyle = safeUrl(g.cover) ? `style="background-image:${cssUrl(g.cover)}"` : '';
-      return `<button type="button" class="fan-card" data-fan-id="${esc(g.id)}" style="--stage:${st.color};--fc:${esc(fc)};--fan-rot:${rot};--fan-y:${yOff};--fan-d:${i * 45}ms">
-        <div class="fan-card-top">
-          <span class="card-fmt-tag" style="--ftc:${esc(fc)}">${fm ? `${fmtIconOf(fm.id)} ${esc(fm.short)}` : '📚 SERIES'}</span>
-          <span class="card-part-pill">PART ${g.part}</span>
-        </div>
-        <div class="fan-card-body">
-          <div class="fan-card-cover" ${artStyle}>${safeUrl(g.cover) ? '' : esc((g.name || '?')[0].toUpperCase())}<span class="cover-part-stamp">P${g.part}</span></div>
-          <div class="fan-card-info">
-            <div class="fan-card-title">${esc(g.name)}</div>
-            <div class="muted small">${esc(studioOf(g) || st.id)}</div>
-            <div class="chips" style="margin-top:4px">
-              ${g.dueDate ? `<span class="chip due">${esc(g.dueDate)}</span>` : ''}
-              ${pr.total ? `<span class="chip tasks${pr.done === pr.total ? ' full' : ''}">TASKS ${pr.done}/${pr.total}</span>` : ''}
-              ${g.hoursPlayed > 0 ? `<span class="chip">PLAYED ${hrs(g.hoursPlayed)}</span>` : ''}
-            </div>
-          </div>
-        </div>
-      </button>`;
-    }).join('')}</div>
-    <div class="fan-foot">
-      <button type="button" class="btn" id="fanExpandCol">Expand in column (to drag individually)</button>
-      <button type="button" class="btn primary" id="fanClose">Close</button>
-    </div>`;
-  ov.addEventListener('mousedown', (e) => { if (e.target === ov) ov.remove(); });
-  ov.querySelector('#fanClose').onclick = () => ov.remove();
-  ov.querySelector('#fanExpandCol').onclick = () => {
-    expandedStacks.add(skey);
-    ov.remove();
-    renderBoardView();
-  };
-  ov.querySelectorAll('[data-fan-id]').forEach((b) => {
-    b.onclick = () => { ov.remove(); openDetail(b.dataset.fanId); };
-  });
-  document.body.appendChild(ov);
 }
 
 function renderBoardView() {
@@ -629,36 +562,48 @@ function renderBoardView() {
         renderedStacks.add(sk);
         const sortedParts = grp.slice().sort((a, b) => (a.part || 0) - (b.part || 0));
         const allDim = sortedParts.every(isDim);
-        if (expandedStacks.has(sk)) {
-          const wrap = document.createElement('div');
-          wrap.className = 'part-stack-expanded';
-          if (allDim) wrap.classList.add('dim');
-          wrap.innerHTML = `<div class="part-stack-exp-head"><span>${esc(sortedParts[0].name)} · ${sortedParts.length} Parts</span><button type="button" class="link small" data-fold-stack="${esc(sk)}">Fold stack</button></div>`;
-          wrap.querySelector('[data-fold-stack]').onclick = () => { expandedStacks.delete(sk); renderBoardView(); };
-          sortedParts.forEach((pg) => {
-            const c = cardEl(pg);
-            if (isDim(pg)) c.classList.add('dim');
-            wrap.appendChild(c);
-          });
-          list.appendChild(wrap);
-          return;
-        }
-        // Collapsed stack: top card + clickable left-edge spine that fans out all parts
+        const isFanned = fannedStacks.has(sk);
+
         const stackEl = document.createElement('div');
-        stackEl.className = 'part-stack';
+        stackEl.className = 'part-stack' + (isFanned ? ' fanned' : '');
         stackEl.dataset.stackIds = sortedParts.map((x) => x.id).join(',');
         if (allDim) stackEl.classList.add('dim');
+
         const spine = document.createElement('button');
         spine.type = 'button';
         spine.className = 'stack-spine';
-        spine.title = `Click to fan out ${sortedParts.length} parts of ${sortedParts[0].name}`;
-        spine.innerHTML = `<span class="stack-spine-n">${sortedParts.length}</span><span class="stack-spine-ic">☰</span>`;
-        spine.onclick = (ev) => { ev.stopPropagation(); openPartFan(sortedParts, st, sk); };
-        const topCard = cardEl(sortedParts[0]);
-        const pill = topCard.querySelector('.card-part-pill');
-        if (pill) pill.textContent = `${sortedParts.length} PARTS`;
+        spine.title = isFanned ? 'Fold parts back into stack' : `Click to fan out ${sortedParts.length} parts vertically`;
+        spine.innerHTML = isFanned
+          ? '<span class="stack-spine-n">✕</span>'
+          : `<span class="stack-spine-n">${sortedParts.length}</span><span class="stack-spine-ic">☰</span>`;
+        spine.onclick = (ev) => {
+          ev.stopPropagation();
+          if (fannedStacks.has(sk)) fannedStacks.delete(sk); else fannedStacks.add(sk);
+          renderBoardView();
+        };
         stackEl.appendChild(spine);
-        stackEl.appendChild(topCard);
+
+        if (isFanned) {
+          // Lift off the board & fan out vertically in place (right-edge pivot: Part 1 top, middle, Part N bottom)
+          const fanList = document.createElement('div');
+          fanList.className = 'part-fan-list';
+          const mid = (sortedParts.length - 1) / 2;
+          sortedParts.forEach((pg, i) => {
+            const c = cardEl(pg);
+            const rot = ((i - mid) * 2.4).toFixed(1) + 'deg';
+            c.style.setProperty('--fan-rot', rot);
+            c.style.setProperty('--fan-d', (i * 35) + 'ms');
+            if (isDim(pg)) c.classList.add('dim');
+            fanList.appendChild(c);
+          });
+          stackEl.appendChild(fanList);
+        } else {
+          // Collapsed deck: top card only, with stacked-card bottom edge on the stack container
+          const topCard = cardEl(sortedParts[0]);
+          const pill = topCard.querySelector('.card-part-pill');
+          if (pill) pill.textContent = `${sortedParts.length} PARTS`;
+          stackEl.appendChild(topCard);
+        }
         list.appendChild(stackEl);
         return;
       }
@@ -693,8 +638,6 @@ function onDragEnd() {
     [...list.children].forEach((c) => {
       if (c.dataset.stackIds) {
         c.dataset.stackIds.split(',').forEach((id) => pushGame(id, stage));
-      } else if (c.classList.contains('part-stack-expanded')) {
-        c.querySelectorAll('.card[data-id]').forEach((sc) => pushGame(sc.dataset.id, stage));
       } else if (c.dataset.id) {
         pushGame(c.dataset.id, stage);
       }

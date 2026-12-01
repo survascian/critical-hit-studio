@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.5.2',
+      title: 'In-Place Vertical Card Fan & Unmistakable Video Format Badges',
+      items: [
+        'Replaced the pop-out fan overlay with an in-place vertical fan right on the board: clicking a stacked deck\'s left edge lifts the deck slightly and fans Part 1 (top), middle parts, and the last part (bottom) vertically from the right edge.',
+        'Removed the stacked-card bottom edge from individual part cards so only a collapsed multi-part stack looks like a deck of cards.',
+        'Made the top Video Format ribbon (🏆 HIT LIST, 🎬 SUPERCUT, ⚡ BITE, 😂 FUNNY) always visible with bold pill badges whenever a format is assigned, and removed the faint background glow so formats never collide with stage colors.'
+      ]
+    },
+    {
       version: '2.5.1',
       title: 'Card Clipping Fix & Collapsible Multi-Part Card Stacks',
       items: [

@@ -62,16 +62,12 @@ label.inline .field { width: auto; }
 /* ---------- cards ---------- */
 .card { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; padding: 0; background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--stage); border-radius: 10px; cursor: grab; transition: border-color .15s, transform .15s, box-shadow .15s; }
 .card:hover { border-color: #444c60; border-left-color: var(--stage); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
-.card.has-fmt { background-image: linear-gradient(135deg, color-mix(in srgb, var(--fc) 9%, transparent) 0%, transparent 58%); border-top-color: color-mix(in srgb, var(--fc) 45%, var(--line)); }
-.card.is-part { margin-bottom: 5px; box-shadow: 0 3px 0 -1px var(--panel), 0 4px 0 -1px rgba(255,255,255,.22), 0 7px 0 -2px var(--panel), 0 8px 0 -2px rgba(255,255,255,.13); }
-.card.is-part:hover { box-shadow: 0 3px 0 -1px var(--panel), 0 4px 0 -1px rgba(255,255,255,.32), 0 7px 0 -2px var(--panel), 0 8px 0 -2px rgba(255,255,255,.2), 0 12px 22px rgba(0,0,0,.5); }
-.card-fmt-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 9px; border-radius: 9px 9px 0 0; background: color-mix(in srgb, var(--fc, #94a3b8) 18%, rgba(10,12,18,.88)); border-bottom: 1px solid color-mix(in srgb, var(--fc, #94a3b8) 32%, transparent); }
-.card-fmt-bar.multi { background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 22%, rgba(10,12,18,.9)), color-mix(in srgb, var(--fc2) 22%, rgba(10,12,18,.9))); }
-.card-fmt-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
-.card-fmt-tag { display: inline-flex; align-items: center; gap: 4px; font: 800 9.5px/1 'Orbitron', sans-serif; letter-spacing: .09em; color: var(--ftc, #fff); text-transform: uppercase; white-space: nowrap; }
+.card-fmt-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 9px; border-radius: 9px 9px 0 0; background: rgba(9,11,16,.92); border-bottom: 1px solid rgba(255,255,255,.08); }
+.card-fmt-tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.card-fmt-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 5px; background: color-mix(in srgb, var(--ftc, #94a3b8) 22%, #0b0d14); border: 1px solid color-mix(in srgb, var(--ftc, #94a3b8) 70%, transparent); font: 800 9.5px/1.1 'Orbitron', sans-serif; letter-spacing: .08em; color: var(--ftc, #fff); text-transform: uppercase; white-space: nowrap; }
 .card-fmt-ic { font-size: 10.5px; line-height: 1; }
 .card-fmt-plus { font: 800 9px/1 'Orbitron', sans-serif; color: var(--mute); }
-.card-part-pill { flex: none; font: 900 9.5px/1 'Orbitron', sans-serif; letter-spacing: .08em; padding: 2px 6px; border-radius: 4px; background: #f8fafc; color: #0b0c10; box-shadow: 0 1px 4px rgba(0,0,0,.45); white-space: nowrap; }
+.card-part-pill { flex: none; font: 900 9.5px/1 'Orbitron', sans-serif; letter-spacing: .08em; padding: 3px 7px; border-radius: 5px; background: #f8fafc; color: #0b0c10; box-shadow: 0 1px 4px rgba(0,0,0,.45); white-space: nowrap; }
 .card-body { position: relative; display: flex; gap: 11px; padding: 9px; }
 .card.ghost { opacity: .35; } .card.chosen { cursor: grabbing; box-shadow: 0 0 24px rgba(230,0,0,.45); }
 .card.dim { display: none; }
@@ -779,30 +775,21 @@ body.bulk-mode .card { cursor: pointer; }
 .jr-bullet { padding-left: 14px; position: relative; }
 .jr-bullet::before { content: '•'; position: absolute; left: 2px; color: var(--yellow); }
 
-/* ---- v2.5.1: Stacked Multi-Part Deck + Left-Edge Fan-Out ---- */
-.part-stack { position: relative; flex: 0 0 auto; padding-left: 16px; margin-bottom: 8px; }
-.part-stack::before, .part-stack::after { content: ''; position: absolute; left: 19px; right: 4px; bottom: -5px; height: 14px; border-radius: 0 0 10px 10px; background: var(--panel); border: 1px solid rgba(255,255,255,.18); border-top: 0; pointer-events: none; z-index: 0; }
-.part-stack::after { left: 23px; right: 8px; bottom: -9px; opacity: .65; }
-.part-stack > .card { position: relative; z-index: 2; margin-bottom: 0 !important; border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
-.stack-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 18px; z-index: 3; border: 1px solid color-mix(in srgb, var(--stage) 65%, var(--line)); border-right: 0; border-radius: 10px 0 0 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--stage) 34%, #12151f), color-mix(in srgb, var(--stage) 16%, #0b0d14)); color: #fff; cursor: pointer; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: width .14s ease, background .14s ease, filter .14s ease; }
-.stack-spine:hover { width: 22px; background: color-mix(in srgb, var(--stage) 52%, #141824); filter: brightness(1.15); }
+/* ---- v2.5.2: Stacked Multi-Part Deck + In-Place Vertical Right-Anchored Fan-Out ---- */
+.part-stack { position: relative; flex: 0 0 auto; padding-left: 18px; margin-bottom: 10px; }
+/* Only the collapsed multi-part stack gets the physical stacked-cards bottom edge */
+.part-stack:not(.fanned)::before, .part-stack:not(.fanned)::after { content: ''; position: absolute; left: 21px; right: 4px; bottom: -5px; height: 14px; border-radius: 0 0 10px 10px; background: var(--panel); border: 1px solid rgba(255,255,255,.22); border-top: 0; pointer-events: none; z-index: 0; }
+.part-stack:not(.fanned)::after { left: 25px; right: 8px; bottom: -9px; opacity: .65; }
+.part-stack > .card { position: relative; z-index: 2; border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.stack-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 19px; z-index: 4; border: 1px solid color-mix(in srgb, var(--stage) 65%, var(--line)); border-right: 0; border-radius: 10px 0 0 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--stage) 34%, #12151f), color-mix(in srgb, var(--stage) 16%, #0b0d14)); color: #fff; cursor: pointer; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: width .14s ease, background .14s ease, filter .14s ease; }
+.stack-spine:hover { width: 22px; background: color-mix(in srgb, var(--stage) 54%, #141824); filter: brightness(1.15); }
 .stack-spine-n { font: 900 10px/1 'Orbitron', sans-serif; color: var(--yellow); }
-.stack-spine-ic { font-size: 9px; opacity: .85; line-height: 1; }
-.part-stack-expanded { display: flex; flex-direction: column; gap: 7px; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--stage) 8%, rgba(12,14,20,.9)); border: 1px dashed color-mix(in srgb, var(--stage) 55%, var(--line)); flex: 0 0 auto; }
-.part-stack-exp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 2px; font: 800 10px 'Orbitron', sans-serif; letter-spacing: .09em; color: var(--yellow); text-transform: uppercase; }
+.stack-spine-ic { font-size: 9px; opacity: .88; line-height: 1; }
 
-/* Card Fan Overlay */
-.fan-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(6,8,12,.76); backdrop-filter: blur(8px); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 20px; gap: 18px; animation: fanFadeIn .16s ease-out; }
-@keyframes fanFadeIn { from { opacity: 0; } to { opacity: 1; } }
-.fan-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.fan-head h3 { margin: 0; font: 900 17px 'Orbitron', sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #fff; }
-.fan-stage { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; max-width: 1120px; padding: 18px 12px; perspective: 1000px; }
-.fan-card { width: 252px; flex: none; background: var(--panel); border: 1.5px solid color-mix(in srgb, var(--fc, var(--stage)) 55%, var(--line)); border-top: 3px solid var(--fc, var(--stage)); border-radius: 14px; overflow: hidden; cursor: pointer; text-align: left; color: var(--text); font-family: inherit; box-shadow: 0 20px 44px rgba(0,0,0,.72); transform: rotate(var(--fan-rot, 0deg)) translateY(var(--fan-y, 0px)); transition: transform .2s cubic-bezier(.2,.9,.2,1), border-color .16s, box-shadow .2s, z-index 0s; animation: fanPop .24s cubic-bezier(.16,1.15,.3,1) both; animation-delay: var(--fan-d, 0ms); }
-@keyframes fanPop { from { opacity: 0; transform: translateY(24px) scale(.88) rotate(0deg); } to { opacity: 1; transform: rotate(var(--fan-rot, 0deg)) translateY(var(--fan-y, 0px)); } }
-.fan-card:hover { transform: translateY(-14px) scale(1.05) rotate(0deg) !important; border-color: var(--yellow); box-shadow: 0 28px 60px rgba(0,0,0,.85), 0 0 24px rgba(255,199,0,.22); z-index: 10; }
-.fan-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 11px; background: color-mix(in srgb, var(--fc, var(--stage)) 20%, #0d1018); border-bottom: 1px solid rgba(255,255,255,.08); }
-.fan-card-body { padding: 11px; display: flex; gap: 11px; align-items: flex-start; }
-.fan-card-cover { width: 54px; height: 74px; border-radius: 7px; background: #0f1117 center/cover no-repeat; border: 1px solid rgba(255,255,255,.12); flex: none; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; font: 800 18px 'Orbitron'; color: #475068; }
-.fan-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.fan-card-title { font: 700 16px/1.15 'Rajdhani', sans-serif; color: #fff; }
-.fan-foot { display: flex; align-items: center; gap: 10px; }
+/* In-place lifted & vertically fanned deck (right-edge pivot, stays directly on the board) */
+.part-stack.fanned { z-index: 15; padding: 8px 8px 10px 24px; margin: 4px -4px 12px; border-radius: 13px; background: rgba(12,15,22,.92); border: 1px solid color-mix(in srgb, var(--stage) 55%, var(--line)); box-shadow: 0 22px 48px rgba(0,0,0,.78), 0 0 0 1px rgba(255,255,255,.06); transform: translateY(-2px) scale(1.015); transition: transform .18s ease, box-shadow .18s ease; }
+.part-stack.fanned .stack-spine { top: 6px; bottom: 6px; left: 4px; width: 17px; border-radius: 8px; border-right: 1px solid color-mix(in srgb, var(--stage) 55%, var(--line)); }
+.part-fan-list { display: flex; flex-direction: column; gap: 9px; }
+.part-fan-list > .card { transform-origin: right center; transform: rotate(var(--fan-rot, 0deg)); box-shadow: 0 10px 24px rgba(0,0,0,.55); animation: inPlaceFan .22s cubic-bezier(.18,1.15,.3,1) both; animation-delay: var(--fan-d, 0ms); }
+@keyframes inPlaceFan { from { opacity: 0; transform: translateY(-10px) scale(.96) rotate(0deg); } to { opacity: 1; transform: rotate(var(--fan-rot, 0deg)); } }
+.part-fan-list > .card:hover { transform: rotate(0deg) translateX(3px) scale(1.015) !important; border-color: var(--yellow); z-index: 6; }

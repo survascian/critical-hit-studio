@@ -319,13 +319,16 @@ function cardEl(g) {
   if (show('due')) chips.push(dueChip(g));
   if (show('tasks')) { const pr = checkProgress(g, g.stage); if (pr.total) chips.push(`<span class="chip tasks ${pr.done === pr.total ? 'full' : ''}" title="${esc(g.stage)} checklist">TASKS ${pr.done}/${pr.total}</span>`); }
   if (show('video') && g.video && g.video.views != null) chips.push(`<span class="chip video" title="Views on YouTube${g.video.fetchedAt ? ' (updated ' + new Date(g.video.fetchedAt).toLocaleDateString() + ')' : ''}">▶ ${compact(g.video.views)}</span>`);
-  if (show('format')) {
-    PL.gameFormats(g).forEach((fid) => {
-      const fm = formatById(fid);
-      if (fm) chips.push(`<span class="chip fmt" style="--fc:${fm.color}" title="Video format: ${esc(fm.label)}">${esc(fm.short)}</span>`);
-    });
-    if (g.part > 0) chips.push(`<span class="chip part" title="Part ${g.part}">PT ${g.part}</span>`);
+  const fmtObjs = PL.gameFormats(g).map((fid) => formatById(fid)).filter(Boolean);
+  const fmtIconOf = (id) => ({ hitlist: '🏆', bite: '⚡', supercut: '🎬', funny: '😂' }[id] || '▶');
+  const partNum = g.part > 0 ? Math.round(Number(g.part)) : 0;
+  let partTotal = 0;
+  if (partNum > 0) {
+    const normN = String(g.name || '').trim().toLowerCase();
+    const sibParts = state.games.filter((x) => x.part > 0 && ((g.igdbId && x.igdbId === g.igdbId) || (normN && String(x.name || '').trim().toLowerCase() === normN)));
+    partTotal = Math.max(partNum, sibParts.length);
   }
+  const showFmtBar = show('format') && (fmtObjs.length > 0 || partNum > 0);
   const beat = g.ttb && (g.ttb.normally || g.ttb.hastily || g.ttb.completely);
   if (show('beat') && beat) chips.push(`<span class="chip" title="IGDB time to beat">BEAT ~${hrs(beat)}</span>`);
   if (show('played') && g.hoursPlayed > 0) chips.push(`<span class="chip">PLAYED ${hrs(g.hoursPlayed)}</span>`);
@@ -341,14 +344,30 @@ function cardEl(g) {
   const hypeN = (show('hype') && g.hype > 0) ? Math.min(5, Math.max(0, Math.round(Number(g.hype)))) : 0;
   const launchTip = g.launchTarget ? 'Launch ' + g.name : 'Link a shortcut to launch this game';
   c.classList.toggle('has-launch', launchOn);
-  c.innerHTML = `
-    ${(show('cover') || ownTxt || hypeN) ? `<div class="card-cover-col">${show('cover') ? `<div class="card-cover ${g.cover ? '' : 'none'}" style="background-image:${cssUrl(g.cover)}">${g.cover ? '' : esc((g.name || '?').charAt(0).toUpperCase())}</div>` : ''}${ownTxt ? `<div class="card-own" style="--oc:${esc(ownObj.color)}" title="Ownership">${esc(ownTxt)}</div>` : ''}${hypeN ? `<div class="card-hype" title="Public hype: ${hypeN}/5" aria-label="Public hype ${hypeN} out of 5">${'🔥'.repeat(hypeN)}</div>` : ''}</div>` : ''}
+  c.classList.toggle('is-part', partNum > 0);
+  if (fmtObjs.length) {
+    c.classList.add('has-fmt');
+    c.style.setProperty('--fc', fmtObjs[0].color);
+    if (fmtObjs.length > 1) {
+      c.classList.add('multi-fmt');
+      c.style.setProperty('--fc2', fmtObjs[1].color);
+    }
+  }
+  const fmtBarHtml = showFmtBar ? `<div class="card-fmt-bar${fmtObjs.length > 1 ? ' multi' : ''}">
+    <div class="card-fmt-tags">${fmtObjs.length
+      ? fmtObjs.map((fm) => `<span class="card-fmt-tag" style="--ftc:${esc(fm.color)}" title="Video format: ${esc(fm.label)}"><span class="card-fmt-ic">${fmtIconOf(fm.id)}</span>${esc(fm.short)}</span>`).join('<span class="card-fmt-plus">+</span>')
+      : '<span class="card-fmt-tag" style="--ftc:#94a3b8"><span class="card-fmt-ic">📚</span>SERIES</span>'}</div>
+    ${partNum > 0 ? `<span class="card-part-pill" title="Multi-part video: Part ${partNum}${partTotal > 1 ? ' of ' + partTotal : ''}">PART ${partNum}${partTotal > 1 ? '/' + partTotal : ''}</span>` : ''}
+  </div>` : '';
+  c.innerHTML = `${fmtBarHtml}<div class="card-body">
+    ${(show('cover') || ownTxt || hypeN) ? `<div class="card-cover-col">${show('cover') ? `<div class="card-cover ${g.cover ? '' : 'none'}" style="background-image:${cssUrl(g.cover)}">${g.cover ? '' : esc((g.name || '?').charAt(0).toUpperCase())}${partNum > 0 ? `<span class="cover-part-stamp">P${partNum}</span>` : ''}</div>` : ''}${ownTxt ? `<div class="card-own" style="--oc:${esc(ownObj.color)}" title="Ownership">${esc(ownTxt)}</div>` : ''}${hypeN ? `<div class="card-hype" title="Public hype: ${hypeN}/5" aria-label="Public hype ${hypeN} out of 5">${'🔥'.repeat(hypeN)}</div>` : ''}</div>` : ''}
     <div class="card-main">
       ${logo ? `<div class="card-title has-logo"><img class="card-logo ${logoCls(logo)}" data-src="${esc(logo)}" src="${esc(logoSrc(logo))}" alt="${esc(g.name)}" title="${esc(g.name)}"></div>` : `<div class="card-title">${esc(g.name)}</div>`}
       ${show('studio') ? `<div class="card-sub">${esc(formatStudioForTheme(studioOf(g) || 'Unknown studio'))}</div>` : ''}
       <div class="chips">${chips.join('')}</div>
     </div>
-    ${launchOn ? `<button type="button" class="card-launch${g.launchTarget ? '' : ' unset'}" data-launch title="${esc(launchTip)}" aria-label="${esc(launchTip)}">${PLAY_SVG}</button>` : ''}`;
+    ${launchOn ? `<button type="button" class="card-launch${g.launchTarget ? '' : ' unset'}" data-launch title="${esc(launchTip)}" aria-label="${esc(launchTip)}">${PLAY_SVG}</button>` : ''}
+  </div>`;
   if (logo) fitLogo(logo);
   c.addEventListener('click', (e) => {
     if (e.target.closest('[data-launch]')) { e.stopPropagation(); launchGame(g); return; }
@@ -2611,9 +2630,10 @@ function renderHome() {
   const todayStr = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   const renderCard = (g, stageColor) => {
+    const fmtIconOf = (id) => ({ hitlist: '🏆', bite: '⚡', supercut: '🎬', funny: '😂' }[id] || '▶');
     const fmts = PL.gameFormats(g).map((fid) => formatById(fid)).filter(Boolean);
-    const fmtHtml = fmts.map((f) => `<span class="chip fmt" style="--fc:${esc(f.color)}">${esc(f.short)}</span>`).join('');
-    const partHtml = g.part > 0 ? `<span class="chip part">PT ${g.part}</span>` : '';
+    const fmtHtml = fmts.map((f) => `<span class="chip fmt" style="--fc:${esc(f.color)}">${fmtIconOf(f.id)} ${esc(f.short)}</span>`).join('');
+    const partHtml = g.part > 0 ? `<span class="card-part-pill">PART ${g.part}</span>` : '';
     let dueHtml = '';
     if (g.dueDate) {
       const diff = Math.round((new Date(g.dueDate + 'T00:00:00') - new Date(todayIso() + 'T00:00:00')) / 86400000);

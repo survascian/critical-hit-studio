@@ -186,7 +186,7 @@ html[data-theme="isac"]:not([data-page="hitlist"]) .card {
   backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 123, 0, 0.24);
   border-left: 4px solid var(--stage);
-  padding: 10px 12px 10px 10px;
+  padding: 0;
   transition: transform 0.2s cubic-bezier(.2,.8,.2,1), background 0.2s, border-color 0.2s, filter 0.2s;
 }
 html[data-theme="isac"]:not([data-page="hitlist"]) .card:hover {

@@ -60,11 +60,23 @@ label.inline .field { width: auto; }
 .col-list:empty::after { content: 'Drop a game here'; border: 1px dashed var(--line); border-radius: 10px; color: #566; font-size: 14px; text-align: center; padding: 22px 8px; }
 
 /* ---------- cards ---------- */
-.card { position: relative; display: flex; gap: 11px; padding: 9px; background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--stage); border-radius: 10px; cursor: grab; transition: border-color .15s, transform .15s, box-shadow .15s; }
+.card { position: relative; display: flex; flex-direction: column; padding: 0; background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--stage); border-radius: 10px; cursor: grab; overflow: hidden; transition: border-color .15s, transform .15s, box-shadow .15s; }
 .card:hover { border-color: #444c60; border-left-color: var(--stage); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.card.has-fmt { background-image: linear-gradient(135deg, color-mix(in srgb, var(--fc) 9%, transparent) 0%, transparent 58%); border-top-color: color-mix(in srgb, var(--fc) 45%, var(--line)); }
+.card.is-part { margin-bottom: 5px; box-shadow: 0 3px 0 -1px var(--panel), 0 4px 0 -1px rgba(255,255,255,.22), 0 7px 0 -2px var(--panel), 0 8px 0 -2px rgba(255,255,255,.13); }
+.card.is-part:hover { box-shadow: 0 3px 0 -1px var(--panel), 0 4px 0 -1px rgba(255,255,255,.32), 0 7px 0 -2px var(--panel), 0 8px 0 -2px rgba(255,255,255,.2), 0 12px 22px rgba(0,0,0,.5); }
+.card-fmt-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 9px; background: color-mix(in srgb, var(--fc, #94a3b8) 18%, rgba(10,12,18,.88)); border-bottom: 1px solid color-mix(in srgb, var(--fc, #94a3b8) 32%, transparent); }
+.card-fmt-bar.multi { background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 22%, rgba(10,12,18,.9)), color-mix(in srgb, var(--fc2) 22%, rgba(10,12,18,.9))); }
+.card-fmt-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.card-fmt-tag { display: inline-flex; align-items: center; gap: 4px; font: 800 9.5px/1 'Orbitron', sans-serif; letter-spacing: .09em; color: var(--ftc, #fff); text-transform: uppercase; white-space: nowrap; }
+.card-fmt-ic { font-size: 10.5px; line-height: 1; }
+.card-fmt-plus { font: 800 9px/1 'Orbitron', sans-serif; color: var(--mute); }
+.card-part-pill { flex: none; font: 900 9.5px/1 'Orbitron', sans-serif; letter-spacing: .08em; padding: 2px 6px; border-radius: 4px; background: #f8fafc; color: #0b0c10; box-shadow: 0 1px 4px rgba(0,0,0,.45); white-space: nowrap; }
+.card-body { position: relative; display: flex; gap: 11px; padding: 9px; }
 .card.ghost { opacity: .35; } .card.chosen { cursor: grabbing; box-shadow: 0 0 24px rgba(230,0,0,.45); }
 .card.dim { display: none; }
-.card-cover { flex: 0 0 52px; height: 70px; border-radius: 6px; background: #0f1117 center/cover no-repeat; border: 1px solid #000; }
+.card-cover { position: relative; flex: 0 0 52px; height: 70px; border-radius: 6px; background: #0f1117 center/cover no-repeat; border: 1px solid #000; overflow: hidden; }
+.cover-part-stamp { position: absolute; right: 0; bottom: 0; padding: 2px 4px; background: rgba(11,12,16,.9); color: #ffc700; border-top-left-radius: 5px; font: 900 9px/1 'Orbitron', sans-serif; letter-spacing: .04em; border-top: 1px solid rgba(255,199,0,.55); border-left: 1px solid rgba(255,199,0,.55); }
 .card-cover.none { display: flex; align-items: center; justify-content: center; font: 800 20px 'Orbitron'; color: #3a4155; }
 .card-main { min-width: 0; flex: 1; }
 .card-title { font: 700 17px/1.15 'Rajdhani', sans-serif; letter-spacing: .02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

@@ -38,7 +38,7 @@
       <button class="snav-item vt" data-view="calendar" role="tab">CALENDAR</button>
       <button class="snav-item vt" data-view="stats" role="tab">STATS</button>
       <button class="snav-item vt" data-view="journal" role="tab">JOURNAL</button>
-      <button class="snav-item vt" data-view="thumbnail" role="tab">THUMBNAIL</button>
+      <button class="snav-item vt" data-view="thumbnail" role="tab">PACKAGING</button>
       <button class="snav-item vt" data-view="radar" role="tab">RADAR</button>
       <a class="snav-item {{HITLIST_HIDE}}" id="navHitList" href="/hitlist">HIT LIST</a>
     </nav>
@@ -191,18 +191,14 @@
                 <div class="pl-thumbs-head row" style="justify-content:space-between;align-items:center">
                   <span class="small muted">Thumbnail versions (up to 3)</span>
                   <div class="row" style="margin:0;gap:6px">
-                    <button type="button" id="plCopyDescBtn" class="btn" title="Fill your YouTube description template with this game's details and copy to clipboard">Copy YT Description</button>
-                    <button type="button" id="plThumbCheckerBtn" class="btn" title="Open these thumbnails in the standalone Thumbnail Checker page">Open in Thumbnail Checker ↗</button>
+                    <button type="button" id="plCopyDescBtn" class="btn" title="Copy this video's assembled YouTube description to clipboard">Copy YT Description</button>
+                    <button type="button" id="plEditDescBtn" class="btn" title="Edit this video's YouTube description in the Packaging hub">Edit Description ↗</button>
+                    <button type="button" id="plThumbCheckerBtn" class="btn" title="Open this video in the Packaging hub (Thumbnails &amp; Descriptions)">Open in Packaging ↗</button>
                   </div>
                 </div>
                 <div id="plThumbs" class="pl-thumbs"></div>
                 <input type="file" id="plThumbFile" accept="image/png,image/jpeg,image/webp" class="hidden">
               </div>
-            </details>
-
-            <details class="pl adv" id="plDescBox">
-              <summary><span>YOUTUBE DESCRIPTION</span><span class="pl-sum" id="plDescSum"></span></summary>
-              <div class="pl-body" id="plDescBody"></div>
             </details>
 
             <details class="pl adv" id="dAboutBox" open>
@@ -357,7 +353,7 @@
                     <option value="calendar">Calendar</option>
                     <option value="stats">Stats</option>
                     <option value="journal">Journal</option>
-                    <option value="thumbnail">Thumbnail Checker</option>
+                    <option value="thumbnail">Packaging (Thumbnails &amp; Descriptions)</option>
                     <option value="radar">Radar</option>
                     <option value="hitlist">Critical Hit List</option>
                   </select>
@@ -432,8 +428,8 @@
             </section>
             <section class="set-sec">
               <h4>YouTube Description Templates</h4>
-              <p class="muted small">Build reusable latter-half templates (music credits, SFX, attached video links, and base hashtags) in YouTube's exact format. Used by the <b>YouTube Description</b> builder inside every game card.</p>
-              <div id="ytTplStudio" class="ytd-studio"></div>
+              <p class="muted small">Description templates, music/SFX credit snippets, and the per-video description builder live in the <b>PACKAGING</b> hub alongside the Thumbnail Checker.</p>
+              <div class="row"><button type="button" id="setOpenPkgTpls" class="btn primary">Open Packaging → Templates ↗</button></div>
             </section>
           </div>
 

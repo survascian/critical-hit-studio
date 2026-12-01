@@ -845,7 +845,6 @@ function openDetail(id) {
   dAwardsEd.set(g.awards);
   $('dTimely').value = g.timely ? '1' : '';
   renderPlan(g);
-  renderGameYtDesc(g);
   renderPips(g.hype || 0);
   renderFacts(g);
   $('dSummary').textContent = g.summary || '';
@@ -980,7 +979,7 @@ function renderTitles(g) {
   $('plTitles').innerHTML = p.titles.map((t, i) => `<div class="ttl"><button type="button" class="pick${p.chosen === i ? ' on' : ''}" data-i="${i}" title="Use this title" aria-label="Choose title ${i + 1}"></button><input class="field" data-i="${i}" value="${esc(t)}" maxlength="120" placeholder="Title option ${i + 1}"><small class="muted">${t.length ? t.length + (t.length > 60 ? ' (may cut off)' : '') : ''}</small></div>`).join('');
 }
 let thumbPickSlot = -1;
-let tcState = { sort: 'stage', view: 'canvas', selectedKey: '', ovSafe: true, ovBadge: true, ovHover: true, ovProg: true, durType: 'standard', durCustom: 'PREMIERE', titleText: '' };
+let tcState = { pkgTab: 'thumb', selectedGameId: '', libQuery: '', sort: 'stage', view: 'canvas', selectedKey: '', ovSafe: true, ovBadge: true, ovHover: true, ovProg: true, durType: 'standard', durCustom: 'PREMIERE', titleText: '' };
 
 function renderThumbs(g) {
   const p = planOf(g);
@@ -999,27 +998,37 @@ function renderThumbs(g) {
     </div>`;
   }).join('');
 }
-function openThumbnailPage(gameId, slotIdx) {
+function openThumbnailPage(gameId, slotIdx, pkgTab) {
+  if (pkgTab) tcState.pkgTab = pkgTab;
   if (gameId) {
     const g = findGame(gameId);
     if (g) {
+      tcState.selectedGameId = g.id;
       const p = planOf(g);
+      tcState.titleText = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || g.name || '';
       const idx = (slotIdx >= 0 && safeUrl(p.thumbs[slotIdx])) ? slotIdx : p.thumbs.findIndex((u) => !!safeUrl(u));
-      if (idx >= 0) {
-        tcState.selectedKey = `g:${g.id}:${idx}`;
-        tcState.titleText = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || g.name || '';
-      }
+      tcState.selectedKey = idx >= 0 ? `g:${g.id}:${idx}` : '';
     }
   }
   if (!$('detailModal').classList.contains('hidden')) closeModal('detailModal');
+  if (!$('settingsModal').classList.contains('hidden')) closeModal('settingsModal');
   view = 'thumbnail';
   try { localStorage.setItem('chl_view', view); } catch (e) {}
   renderBoard();
 }
 $('plThumbCheckerBtn').addEventListener('click', () => {
   const g = findGame(openId);
-  openThumbnailPage(g ? g.id : '', -1);
+  openThumbnailPage(g ? g.id : '', -1, 'thumb');
 });
+if ($('plEditDescBtn')) {
+  $('plEditDescBtn').addEventListener('click', () => {
+    const g = findGame(openId);
+    openThumbnailPage(g ? g.id : '', -1, 'desc');
+  });
+}
+if ($('setOpenPkgTpls')) {
+  $('setOpenPkgTpls').addEventListener('click', () => openThumbnailPage('', -1, 'templates'));
+}
 $('plThumbs').addEventListener('click', (e) => {
   const g = findGame(openId); if (!g) return;
   const p = planOf(g);
@@ -1041,15 +1050,34 @@ $('plThumbFile').addEventListener('change', async (e) => {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Upload failed');
     if (thumbPickSlot === -99) {
-      // Standalone import directly on the THUMBNAIL page
+      // Standalone import directly on the PACKAGING page
       state.standaloneThumbs = Array.isArray(state.standaloneThumbs) ? state.standaloneThumbs : [];
       const item = { id: uid(), path: j.path, name: file.name.replace(/\.[^.]+$/, ''), importedAt: Date.now() };
       state.standaloneThumbs.unshift(item);
+      tcState.selectedGameId = '';
       tcState.selectedKey = `s:${item.id}`;
       tcState.titleText = item.name;
+      tcState.pkgTab = 'thumb';
       save(true);
       renderThumbnailPage();
       toast('Thumbnail imported');
+      return;
+    }
+    if (thumbPickSlot === -98) {
+      // Attach directly to the currently selected video in the PACKAGING page
+      const g = findGame(tcState.selectedGameId);
+      if (!g) return;
+      const p = planOf(g);
+      let slot = p.thumbs.findIndex((u) => !safeUrl(u));
+      if (slot < 0) slot = 0;
+      p.thumbs[slot] = j.path;
+      p.thumbDates[slot] = Date.now();
+      tcState.selectedKey = `g:${g.id}:${slot}`;
+      tcState.pkgTab = 'thumb';
+      g.updatedAt = Date.now();
+      save(true);
+      renderThumbnailPage();
+      toast(`Thumbnail V${slot + 1} attached to ${g.name}`);
       return;
     }
     const g = findGame(openId);
@@ -2110,7 +2138,6 @@ function openSettings(tab) {
   if ($('setStartPage')) $('setStartPage').value = appSettings.startPage || 'home';
   $('setShowHitList').checked = appSettings.showHitList !== false;
   $('setUseScores').checked = !!appSettings.useScores;
-  renderYtTplStudio();
   renderFormatSettings(); renderOwnershipSettings();
   $('setId').value = appSettings.igdbClientId || ''; $('setSecret').value = '';
   $('setSecret').placeholder = appSettings.igdbHasSecret ? '•••••••• saved (leave blank to keep)' : 'Paste your Client Secret';
@@ -2715,49 +2742,120 @@ function renderThumbnailPage() {
   const root = $('thumbView');
   if (!root) return;
   const entries = allThumbEntries();
-  let sel = entries.find((e) => e.key === tcState.selectedKey) || entries[0] || null;
-  if (sel && sel.key !== tcState.selectedKey) {
-    tcState.selectedKey = sel.key;
-    if (sel.game) {
-      const p = planOf(sel.game);
-      tcState.titleText = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || sel.game.name || '';
-    } else {
-      tcState.titleText = sel.label || '';
+  const pkgTab = tcState.pkgTab || 'thumb';
+
+  // Resolve selected video/game AND selected thumbnail entry, keeping them in sync across tabs
+  let sel = entries.find((e) => e.key === tcState.selectedKey) || null;
+  let activeGame = tcState.selectedGameId ? findGame(tcState.selectedGameId) : (sel && sel.game ? sel.game : null);
+  if (!activeGame && !sel) {
+    if (entries.length) {
+      sel = entries[0];
+      tcState.selectedKey = sel.key;
+      if (sel.game) { activeGame = sel.game; tcState.selectedGameId = activeGame.id; }
+    } else if (state.games.length) {
+      activeGame = state.games.find((g) => !ARCHIVED.includes(g.stage)) || state.games[0];
+      tcState.selectedGameId = activeGame.id;
     }
   }
-
-  const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
-  const itemHtml = (e) => `<button type="button" class="th-lib-item${sel && sel.key === e.key ? ' on' : ''}" data-th-pick="${esc(e.key)}">
-    <div class="th-lib-thumb"><img src="${esc(e.src)}" alt="" loading="lazy"></div>
-    <div class="th-lib-meta">
-      <div class="th-lib-title" title="${esc(e.label)}">${esc(e.label)}</div>
-      <div class="th-lib-sub">${e.kind === 'game' ? `V${e.slotIdx + 1}${e.isWinner ? ' ★' : ''} · ${esc(e.stage)}` : 'Standalone'}${e.importedAt ? ' · ' + esc(fmtDate(e.importedAt)) : ''}</div>
-    </div>
-  </button>`;
-
-  let libBodyHtml = '';
-  if (!entries.length) {
-    libBodyHtml = '<div class="muted small" style="padding:14px 4px;text-align:center">No thumbnails imported yet. Attach one in any game\'s Packaging section, or click <b>+ Import</b> above.</div>';
-  } else if (tcState.sort === 'date') {
-    const sorted = entries.slice().sort((a, b) => b.importedAt - a.importedAt);
-    libBodyHtml = `<div class="th-lib-list">${sorted.map(itemHtml).join('')}</div>`;
-  } else {
-    const order = STAGES.map((s) => s.id).concat(['Standalone']);
-    order.forEach((stName) => {
-      const grp = entries.filter((e) => e.stage === stName).sort((a, b) => b.importedAt - a.importedAt);
-      if (!grp.length) return;
-      const stObj = STAGES.find((s) => s.id === stName);
-      const col = stObj ? stObj.color : '#8b93a7';
-      libBodyHtml += `<div class="th-group-lbl"><span class="th-group-dot" style="background:${col}"></span><span>${esc(stName)} (${grp.length})</span></div><div class="th-lib-list">${grp.map(itemHtml).join('')}</div>`;
-    });
+  if (activeGame && (!sel || (sel.game && sel.game.id !== activeGame.id))) {
+    const gameThumb = entries.find((e) => e.game && e.game.id === activeGame.id);
+    sel = gameThumb || null;
+    tcState.selectedKey = sel ? sel.key : '';
+  }
+  if (activeGame && !tcState.titleText) {
+    const p = planOf(activeGame);
+    tcState.titleText = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || activeGame.name || '';
+  } else if (sel && !activeGame && !tcState.titleText) {
+    tcState.titleText = sel.label || '';
   }
 
-  let workHtml = '';
-  if (!sel) {
-    workHtml = `<div class="th-empty-page">
-      <h3 style="margin:0;font-family:'Orbitron',sans-serif">THUMBNAIL CHECKER</h3>
-      <p>Import a thumbnail here or attach up to 3 versions in any game's Packaging section to test safe margins, duration badges, and YouTube Mobile / Desktop / TV previews.</p>
-      <button type="button" class="btn primary" data-th-import="1">+ IMPORT THUMBNAIL</button>
+  // Unified left sidebar: all videos on your board (grouped by stage, filterable) + standalone thumbnails
+  const lq = (tcState.libQuery || '').trim().toLowerCase();
+  const stagePriority = ['Editing', 'Reviewing', 'Scheduled', 'Writing', 'Recording', 'Planned', 'Backlogged', 'Published', 'Shelved', 'Cancelled'];
+  const stageOrder = stagePriority.filter((id) => STAGES.some((s) => s.id === id));
+  const standaloneItems = entries.filter((e) => e.kind === 'standalone' && (!lq || e.label.toLowerCase().includes(lq)));
+  const boardGames = state.games.filter((g) => !lq || g.name.toLowerCase().includes(lq) || (g.stage || '').toLowerCase().includes(lq) || (g.part ? ('part ' + g.part).includes(lq) : false));
+
+  let libBodyHtml = '';
+  stageOrder.forEach((stName) => {
+    const grp = boardGames.filter((g) => g.stage === stName);
+    if (!grp.length) return;
+    const stObj = STAGES.find((s) => s.id === stName);
+    const col = stObj ? stObj.color : '#8b93a7';
+    libBodyHtml += `<div class="th-group-lbl"><span class="th-group-dot" style="background:${col}"></span><span>${esc(stName)} (${grp.length})</span></div><div class="th-lib-list">` + grp.map((g) => {
+      const p = planOf(g);
+      const tCount = p.thumbs.filter((u) => !!safeUrl(u)).length;
+      const firstThumb = p.thumbs.find((u) => !!safeUrl(u)) || g.banner || g.cover;
+      const hasDesc = !!(g.ytDesc && (g.ytDesc.intro || g.ytDesc.extraMusic || g.ytDesc.extraTags));
+      const isOn = activeGame && activeGame.id === g.id;
+      const lbl = g.name + (g.part > 0 ? ` · P${g.part}` : '');
+      return `<button type="button" class="th-lib-item${isOn ? ' on' : ''}" data-pkg-game="${esc(g.id)}">
+        <div class="pkg-lib-cover">${safeUrl(firstThumb) ? `<img src="${esc(safeUrl(firstThumb))}" alt="" loading="lazy">` : esc((g.name || '?')[0].toUpperCase())}</div>
+        <div class="th-lib-meta">
+          <div class="th-lib-title" title="${esc(lbl)}">${esc(lbl)}</div>
+          <div class="th-lib-sub"><span class="pkg-dot${tCount ? ' ok' : ''}">${tCount} thumb${tCount === 1 ? '' : 's'}</span><span class="pkg-dot${hasDesc ? ' ok' : ''}" style="margin-left:4px">${hasDesc ? 'desc ✓' : 'desc'}</span></div>
+        </div>
+      </button>`;
+    }).join('') + '</div>';
+  });
+  if (standaloneItems.length) {
+    libBodyHtml += `<div class="th-group-lbl"><span class="th-group-dot" style="background:#8b93a7"></span><span>Standalone Thumbs (${standaloneItems.length})</span></div><div class="th-lib-list">` + standaloneItems.map((e) => {
+      const isOn = !activeGame && sel && sel.key === e.key;
+      return `<button type="button" class="th-lib-item${isOn ? ' on' : ''}" data-th-pick="${esc(e.key)}">
+        <div class="th-lib-thumb"><img src="${esc(e.src)}" alt="" loading="lazy"></div>
+        <div class="th-lib-meta">
+          <div class="th-lib-title" title="${esc(e.label)}">${esc(e.label)}</div>
+          <div class="th-lib-sub">Standalone</div>
+        </div>
+      </button>`;
+    }).join('') + '</div>';
+  }
+  if (!libBodyHtml) {
+    libBodyHtml = '<div class="muted small" style="padding:14px 4px;text-align:center">No matching videos yet. Add a game to your board or click <b>+ Import</b> above.</div>';
+  }
+
+  const activeTitle = activeGame ? (activeGame.name + (activeGame.part > 0 ? ` · Part ${activeGame.part}` : '')) : (sel ? sel.label : 'No video selected');
+  const subTabsHtml = `<div class="pkg-tabs" role="tablist" aria-label="Packaging tools">
+    <button type="button" class="pkg-tab${pkgTab === 'thumb' ? ' on' : ''}" data-pkg-tab="thumb" role="tab">🖼 THUMBNAILS</button>
+    <button type="button" class="pkg-tab${pkgTab === 'desc' ? ' on' : ''}" data-pkg-tab="desc" role="tab">📝 DESCRIPTION</button>
+    <button type="button" class="pkg-tab${pkgTab === 'templates' ? ' on' : ''}" data-pkg-tab="templates" role="tab">📋 TEMPLATES</button>
+    <span class="pkg-tab-sub">${pkgTab === 'templates' ? 'Reusable credits, SFX & hashtags' : esc(activeTitle)}</span>
+  </div>`;
+
+  let workBodyHtml = '';
+  if (pkgTab === 'templates') {
+    workBodyHtml = `<div class="pkg-panel">
+      <div class="th-work-head" style="margin-bottom:12px">
+        <div class="th-work-title">YouTube Description Templates</div>
+        <span class="muted small">Reusable latter-half credits, SFX &amp; base hashtags</span>
+      </div>
+      <div id="pkgTplHost" class="ytd-studio"></div>
+    </div>`;
+  } else if (pkgTab === 'desc') {
+    if (!activeGame) {
+      workBodyHtml = `<div class="th-empty-page">
+        <h3 style="margin:0;font-family:'Orbitron',sans-serif">YOUTUBE DESCRIPTION</h3>
+        <p>Select any video from the left sidebar to write its intro, attach video-specific music or links, preview YouTube formatting, and copy the finished description.</p>
+      </div>`;
+    } else {
+      workBodyHtml = `<div class="pkg-panel">
+        <div class="th-work-head" style="margin-bottom:12px">
+          <div class="th-work-title">${esc(activeTitle)}</div>
+          <div class="row" style="margin:0;gap:6px">
+            <button type="button" class="btn" id="pkgSwitchThumbBtn">🖼 Check Thumbnails</button>
+            <button type="button" class="btn" id="tcOpenGameBtn">Open Game Card</button>
+          </div>
+        </div>
+        <div id="pkgDescHost"></div>
+      </div>`;
+    }
+  } else if (!sel) {
+    workBodyHtml = `<div class="th-empty-page">
+      <h3 style="margin:0;font-family:'Orbitron',sans-serif">${activeGame ? esc(activeTitle) : 'THUMBNAIL CHECKER'}</h3>
+      <p>${activeGame ? 'No thumbnails uploaded for this video yet. Upload up to 3 versions to test safe margins, A/B compare, and YouTube Mobile / Desktop / TV previews.' : 'Select a video on the left or import a standalone thumbnail to test safe margins, duration badges, and YouTube previews.'}</p>
+      <div class="row" style="justify-content:center">
+        ${activeGame ? '<button type="button" class="btn primary" id="pkgAttachThumbBtn">+ UPLOAD THUMBNAIL</button><button type="button" class="btn" data-pkg-tab="desc">📝 Edit Description</button>' : '<button type="button" class="btn primary" data-th-import="1">+ IMPORT THUMBNAIL</button>'}
+      </div>
     </div>`;
   } else {
     const g = sel.game || null;
@@ -2770,14 +2868,14 @@ function renderThumbnailPage() {
       `<button type="button" class="tc-tchip" data-tc-t="${esc(x.t)}" title="${esc(x.t)}">T${x.i + 1}: ${esc(x.t)}</button>`
     ).join('') : '';
 
-    workHtml = `
+    workBodyHtml = `
       <div class="th-work-head">
         <div class="row" style="gap:10px;align-items:center">
           <div class="th-work-title">${esc(sel.label)}${g ? ` · V${sel.slotIdx + 1}` : ''}</div>
           ${verTabs ? `<div class="row">${verTabs}</div>` : ''}
         </div>
         <div class="row">
-          ${g ? `<button type="button" class="btn" id="tcExportAbBtn" title="Download a single PNG comparing your thumbnail versions for Discord polls">Export A/B PNG</button><button type="button" class="btn primary" id="tcWinBtn">${sel.isWinner ? '★ WINNER' : 'SET AS WINNER'}</button><button type="button" class="btn" id="tcOpenGameBtn">Open Game</button>` : `<button type="button" class="btn danger" id="tcDelStandalone">Remove</button>`}
+          ${g ? `<button type="button" class="btn" id="pkgAttachThumbBtn" title="Upload another thumbnail version for this video">+ Upload</button><button type="button" class="btn" id="tcExportAbBtn" title="Download a single PNG comparing your thumbnail versions for Discord polls">Export A/B PNG</button><button type="button" class="btn primary" id="tcWinBtn">${sel.isWinner ? '★ WINNER' : 'SET AS WINNER'}</button><button type="button" class="btn" id="tcOpenGameBtn">Open Game</button>` : `<button type="button" class="btn danger" id="tcDelStandalone">Remove</button>`}
         </div>
       </div>
       <div class="tc-layout">
@@ -2829,38 +2927,67 @@ function renderThumbnailPage() {
   root.innerHTML = `<div class="th-page">
     <aside class="th-lib">
       <div class="th-lib-head">
-        <h3>Thumbnails (${entries.length})</h3>
-        <button type="button" class="btn" data-th-import="1">+ Import</button>
+        <h3>Videos (${state.games.length})</h3>
+        <button type="button" class="btn" data-th-import="1" title="Import a standalone thumbnail">+ Import</button>
       </div>
-      <div class="th-sort">
-        <button type="button" class="${tcState.sort === 'stage' ? 'on' : ''}" data-th-sort="stage">By Stage</button>
-        <button type="button" class="${tcState.sort === 'date' ? 'on' : ''}" data-th-sort="date">By Import Date</button>
-      </div>
+      <input type="search" id="pkgLibFilter" class="pkg-filter" value="${esc(tcState.libQuery || '')}" placeholder="Filter videos…">
       ${libBodyHtml}
     </aside>
-    <section class="th-work">${workHtml}</section>
+    <section class="th-work">${subTabsHtml}${workBodyHtml}</section>
   </div>`;
 
-  if (sel) renderThumbnailStage(sel);
+  if (pkgTab === 'thumb' && sel) renderThumbnailStage(sel);
+  if (pkgTab === 'desc' && activeGame) renderGameYtDesc(activeGame, $('pkgDescHost'));
+  if (pkgTab === 'templates') renderYtTplStudio($('pkgTplHost'));
 
   // Wire interactions
+  if ($('pkgLibFilter')) {
+    $('pkgLibFilter').oninput = (e) => {
+      const pos = e.target.selectionStart;
+      tcState.libQuery = e.target.value;
+      renderThumbnailPage();
+      const nf = $('pkgLibFilter');
+      if (nf) { nf.focus(); try { nf.setSelectionRange(pos, pos); } catch (err) {} }
+    };
+  }
+  root.querySelectorAll('[data-pkg-tab]').forEach((b) => {
+    b.onclick = () => { tcState.pkgTab = b.dataset.pkgTab; renderThumbnailPage(); };
+  });
+  root.querySelectorAll('[data-pkg-game]').forEach((b) => {
+    b.onclick = () => {
+      const g = findGame(b.dataset.pkgGame); if (!g) return;
+      tcState.selectedGameId = g.id;
+      const p = planOf(g);
+      tcState.titleText = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || g.name || '';
+      const idx = p.thumbs.findIndex((u) => !!safeUrl(u));
+      tcState.selectedKey = idx >= 0 ? `g:${g.id}:${idx}` : '';
+      if (tcState.pkgTab === 'templates') tcState.pkgTab = 'desc';
+      renderThumbnailPage();
+    };
+  });
   root.querySelectorAll('[data-th-import]').forEach((b) => {
     b.onclick = () => { thumbPickSlot = -99; $('plThumbFile').value = ''; $('plThumbFile').click(); };
   });
-  root.querySelectorAll('[data-th-sort]').forEach((b) => {
-    b.onclick = () => { tcState.sort = b.dataset.thSort; renderThumbnailPage(); };
-  });
+  if ($('pkgAttachThumbBtn')) {
+    $('pkgAttachThumbBtn').onclick = () => { thumbPickSlot = -98; $('plThumbFile').value = ''; $('plThumbFile').click(); };
+  }
+  if ($('pkgSwitchThumbBtn')) {
+    $('pkgSwitchThumbBtn').onclick = () => { tcState.pkgTab = 'thumb'; renderThumbnailPage(); };
+  }
   root.querySelectorAll('[data-th-pick]').forEach((b) => {
     b.onclick = () => {
       if (b.disabled) return;
       tcState.selectedKey = b.dataset.thPick;
       const next = allThumbEntries().find((e) => e.key === tcState.selectedKey);
       if (next && next.game) {
+        tcState.selectedGameId = next.game.id;
         const p = planOf(next.game);
         tcState.titleText = (p.chosen >= 0 && p.titles[p.chosen]) || p.titles.find(Boolean) || next.game.name || '';
       } else if (next) {
+        tcState.selectedGameId = '';
         tcState.titleText = next.label || '';
       }
+      tcState.pkgTab = 'thumb';
       renderThumbnailPage();
     };
   });
@@ -2904,8 +3031,8 @@ function renderThumbnailPage() {
       renderThumbnailPage();
     };
   }
-  if ($('tcOpenGameBtn') && sel && sel.game) {
-    $('tcOpenGameBtn').onclick = () => openDetail(sel.game.id);
+  if ($('tcOpenGameBtn') && activeGame) {
+    $('tcOpenGameBtn').onclick = () => openDetail(activeGame.id);
   }
   if ($('tcExportAbBtn') && sel && sel.game) {
     $('tcExportAbBtn').onclick = () => exportAbPollPng(sel.game);
@@ -2982,7 +3109,7 @@ function renderHome() {
     { view: 'calendar', label: 'Calendar', sub: 'Schedule', color: '#22d3ee', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' },
     { view: 'stats', label: 'Stats', sub: 'Recaps & pace', color: '#2ecc71', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>' },
     { view: 'journal', label: 'Journal', sub: `${journalCount} ${journalCount === 1 ? 'note' : 'notes'}`, color: '#ffc700', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>' },
-    { view: 'thumbnail', label: 'Thumbnail', sub: `${thumbCount} saved`, color: '#b36bff', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>' },
+    { view: 'thumbnail', label: 'Packaging', sub: `${thumbCount} thumbs · desc`, color: '#b36bff', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>' },
     { view: 'radar', label: 'Radar', sub: 'Upcoming hype', color: '#ff7a59', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="12" x2="19" y2="5"/></svg>' }
   ];
   if (appSettings.showHitList !== false) {
@@ -3426,12 +3553,12 @@ function renderCmdList(q) {
     { label: 'Go to Calendar', sub: 'Page', run: () => { view = 'calendar'; renderBoard(); } },
     { label: 'Go to Stats', sub: 'Page', run: () => { view = 'stats'; renderBoard(); } },
     { label: 'Go to Journal', sub: 'Page', run: () => { view = 'journal'; renderBoard(); } },
-    { label: 'Go to Thumbnail Checker', sub: 'Page', run: () => { view = 'thumbnail'; renderBoard(); } },
+    { label: 'Go to Packaging (Thumbnails & Descriptions)', sub: 'Page', run: () => openThumbnailPage('', -1, 'thumb') },
     { label: 'Go to Game Radar', sub: 'Page', run: () => { view = 'radar'; renderBoard(); } },
     ...(appSettings.showHitList !== false ? [{ label: 'Go to Critical Hit List', sub: 'Page', run: () => { location.href = '/hitlist'; } }] : []),
     { label: '+ Add New Game', sub: 'Action', run: () => openAdd('Backlogged') },
     { label: '🎲 Pick Next Game to Play', sub: 'Action', run: () => openPickNext() },
-    { label: '📝 YouTube Description Templates', sub: 'Settings', run: () => openSettings('youtube') },
+    { label: '📝 YouTube Description Templates', sub: 'Packaging', run: () => openThumbnailPage('', -1, 'templates') },
     { label: 'Open Settings', sub: 'Action', run: () => openSettings() }
   ];
   const games = state.games.map((g) => ({
@@ -3578,8 +3705,8 @@ function fillYtDesc(g) {
 }
 
 let activeYtTplId = '';
-function renderYtTplStudio() {
-  const host = $('ytTplStudio'); if (!host) return;
+function renderYtTplStudio(hostEl) {
+  const host = hostEl || $('pkgTplHost') || $('ytTplStudio'); if (!host) return;
   const tpls = ytTemplatesOf();
   const credits = ytCreditsOf();
   if (!tpls.some((t) => t.id === activeYtTplId)) activeYtTplId = tpls[0].id;
@@ -3714,8 +3841,8 @@ function renderYtTplStudio() {
   };
 }
 
-function renderGameYtDesc(g) {
-  const host = $('plDescBody'); if (!host || !g) return;
+function renderGameYtDesc(g, hostEl) {
+  const host = hostEl || $('pkgDescHost') || $('plDescBody'); if (!host || !g) return;
   const tpls = ytTemplatesOf();
   const credits = ytCreditsOf();
   if (!g.ytDesc || typeof g.ytDesc !== 'object') g.ytDesc = { templateId: tpls[0].id, intro: '', extraMusic: '', extraLinks: '', extraTags: '' };
@@ -3810,7 +3937,7 @@ function renderGameYtDesc(g) {
     $('gYtTags').value = gd.extraTags;
     update();
   };
-  $('gYtManageTpls').onclick = () => { closeModal('detailModal'); openSettings('youtube'); };
+  $('gYtManageTpls').onclick = () => { tcState.pkgTab = 'templates'; renderThumbnailPage(); };
   $('gYtCopyBtn').onclick = () => {
     navigator.clipboard.writeText(fullText()).then(() => toast('YouTube description copied to clipboard!')).catch(() => toast('Could not access clipboard'));
   };

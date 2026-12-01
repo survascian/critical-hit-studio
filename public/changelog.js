@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.7.0',
+      title: 'All-in-One Packaging Hub (Thumbnails, Descriptions & Templates)',
+      items: [
+        'Renamed the THUMBNAIL page to PACKAGING — a unified post-production hub for wrapping edited videos for YouTube.',
+        'Unified the left video sidebar so you can pick any video on your board (grouped by stage, filterable, with thumbnail & description status badges) and seamlessly switch between 🖼 THUMBNAILS, 📝 DESCRIPTION, and 📋 TEMPLATES for that exact video.',
+        'Moved the YouTube Description Templates Studio and per-video Description Builder directly into the Packaging hub, with quick shortcuts from Settings and every game card.'
+      ]
+    },
+    {
       version: '2.6.0',
       title: 'YouTube Description Templates Studio & Per-Video Description Builder',
       items: [

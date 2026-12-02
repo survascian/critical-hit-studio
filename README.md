@@ -196,3 +196,9 @@ No Electron? Run `start-browser-mode.bat` (or `node server/server.js`) to open t
 * **v1.3.0:** IGDB theme-aware genre ordering, stage checklists, YouTube video stats, Stats view, and 10-second Delete Undo.
 
 </details>
+
+---
+
+## Privacy & Terms
+* [Privacy Policy](PRIVACY.md)
+* [Terms of Service](TERMS.md)

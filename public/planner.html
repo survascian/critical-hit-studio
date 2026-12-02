@@ -465,6 +465,18 @@
               </div>
               <p class="muted small" id="sgdbMsg"></p>
             </section>
+            <section class="set-sec">
+              <h4>Discord Rich Presence</h4>
+              <p class="muted small">Show what you're working on in Critical Hit Studio on your Discord profile. Create a free app at <b>discord.com/developers/applications</b> and paste its <b>Application ID</b> below (optional Rich Presence artwork key: <code>chs_logo</code>).</p>
+              <label class="inline-check"><input type="checkbox" id="setDiscordOn"> Enable Discord Rich Presence</label>
+              <label class="inline-check"><input type="checkbox" id="setDiscordShowGame" checked> Show active game title <small class="muted">(turn off to hide unannounced video titles)</small></label>
+              <div class="row">
+                <input id="setDiscordId" class="field grow" autocomplete="off" spellcheck="false" placeholder="Discord Application ID (e.g. 1234567890123456789)">
+                <button id="discordSave" class="btn primary" type="button">SAVE</button>
+                <button id="discordTest" class="btn" type="button">STATUS</button>
+              </div>
+              <p class="muted small" id="discordRpcMsg"></p>
+            </section>
           </div>
 
           <!-- DATA & BACKUP -->

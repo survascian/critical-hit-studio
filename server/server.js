@@ -9,6 +9,7 @@ const { IgdbClient, IgdbError, imageUrl } = require('./igdb');
 const { fetchVideo, fetchChannel, fetchChannelVideos, videoIdFrom, parseChannelInput, YoutubeError } = require('./youtube');
 const sgdb = require('./sgdb');
 const updater = require('./updater');
+const { DiscordRpc } = require('./discord-rpc');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -51,6 +52,12 @@ function startServer(opts) {
 
   const radarCache = new Map();
   const steamNewsCache = new Map();
+  const discordRpc = new DiscordRpc();
+  const syncDiscordRpc = () => {
+    const s = getSettings();
+    discordRpc.configure({ enabled: !!s.discordRpcEnabled, clientId: s.discordClientId || '', showGame: s.discordRpcShowGame !== false });
+  };
+  syncDiscordRpc();
   const cleanSteamSnippet = (raw) => String(raw || '')
     .replace(/\{STEAM_CLAN_IMAGE\}[^\s\]]+/g, '')
     .replace(/\[\/?(?:h1|h2|h3|b|i|u|url|img|list|\*|quote|code|spoiler|previewyoutube|table|tr|td|th)[^\]]*\]/gi, ' ')
@@ -289,7 +296,7 @@ function startServer(opts) {
         const VALID_START = ['home', 'board', 'calendar', 'stats', 'journal', 'thumbnail', 'radar', 'hitlist'];
         if (req.method === 'GET') {
           const s = getSettings();
-          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home' });
+          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordClientId: s.discordClientId || '' });
         }
         if (req.method === 'PUT') {
           const b = JSON.parse((await readBody(req, 100 * 1024)).toString('utf8'));
@@ -321,11 +328,25 @@ function startServer(opts) {
           if (typeof b.showHitList === 'boolean') s.showHitList = b.showHitList;
           if (typeof b.useScores === 'boolean') s.useScores = b.useScores;
           if (typeof b.startPage === 'string' && VALID_START.includes(b.startPage)) s.startPage = b.startPage;
+          if (typeof b.discordRpcEnabled === 'boolean') s.discordRpcEnabled = b.discordRpcEnabled;
+          if (typeof b.discordRpcShowGame === 'boolean') s.discordRpcShowGame = b.discordRpcShowGame;
+          if (typeof b.discordClientId === 'string') s.discordClientId = b.discordClientId.trim().slice(0, 32);
           writeJsonAtomic(settingsFile, s, 0o600);
           igdb.reset();
           radarCache.clear();
-          return sendJson(res, 200, { ok: true, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret) });
+          syncDiscordRpc();
+          return sendJson(res, 200, { ok: true, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), discord: discordRpc.status() });
         }
+      }
+
+      // ----- Discord Rich Presence -----
+      if (p === '/api/discord/status' && req.method === 'GET') {
+        return sendJson(res, 200, discordRpc.status());
+      }
+      if (p === '/api/discord/presence' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8'));
+        discordRpc.setPresence({ details: b.details, state: b.state, gameName: b.gameName });
+        return sendJson(res, 200, discordRpc.status());
       }
 
       // ----- SteamGridDB (poster / banner / logo artwork) -----
@@ -478,7 +499,7 @@ function startServer(opts) {
       if (err.code === 'EADDRINUSE') reject(new Error(`Port ${port} is already in use. Is Critical Hit Studio (or the older chl-server) already running? Close it and try again.`));
       else reject(err);
     });
-    server.on('listening', () => resolve({ port: server.address().port, host, server, close: () => new Promise((r) => { for (const c of sseClients) { try { c.end(); } catch (e) { /* ignore */ } } server.close(r); }) }));
+    server.on('listening', () => resolve({ port: server.address().port, host, server, close: () => new Promise((r) => { discordRpc.disconnect(); for (const c of sseClients) { try { c.end(); } catch (e) { /* ignore */ } } server.close(r); }) }));
     server.listen(port, host);
   });
 }

@@ -856,6 +856,7 @@ function openDetail(id) {
   ['dDetailsBox', 'plPack', 'dAboutBox', 'dChecksBox', 'dPubBox', 'dArtBox'].forEach((boxId) => { const el = $(boxId); if (el) el.open = true; });
   $('dSaved').textContent = '';
   openModal('detailModal');
+  syncDiscordPresence();
 }
 
 // ---- genre: tap a label to make it the headline (or go back to the automatic pick)
@@ -1599,6 +1600,7 @@ function renderBoard() {
     else if (view === 'radar') renderRadar();
     else renderStats();
   }
+  syncDiscordPresence();
 }
 document.getElementById('viewTabs').addEventListener('click', (e) => {
   const b = e.target.closest('.vt'); if (!b) return;
@@ -2153,6 +2155,10 @@ function openSettings(tab) {
   if ($('setStartPage')) $('setStartPage').value = appSettings.startPage || 'home';
   $('setShowHitList').checked = appSettings.showHitList !== false;
   $('setUseScores').checked = !!appSettings.useScores;
+  if ($('setDiscordOn')) $('setDiscordOn').checked = !!appSettings.discordRpcEnabled;
+  if ($('setDiscordShowGame')) $('setDiscordShowGame').checked = appSettings.discordRpcShowGame !== false;
+  if ($('setDiscordId')) $('setDiscordId').value = appSettings.discordClientId || '';
+  refreshDiscordStatus();
   renderFormatSettings(); renderOwnershipSettings();
   $('setId').value = appSettings.igdbClientId || ''; $('setSecret').value = '';
   $('setSecret').placeholder = appSettings.igdbHasSecret ? '•••••••• saved (leave blank to keep)' : 'Paste your Client Secret';
@@ -3232,13 +3238,102 @@ function radarShareInfo(item) {
   if (item.slug) return { url: 'https://www.igdb.com/games/' + encodeURIComponent(item.slug), source: 'IGDB' };
   return { url: 'https://store.steampowered.com/search/?term=' + encodeURIComponent(item.name || ''), source: 'Steam Search' };
 }
+function formatDmy(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || '');
+}
+function formatRadarShareText(item) {
+  const info = radarShareInfo(item);
+  const name = (item && item.name) || 'This game';
+  let line = `${name} is coming soon`;
+  if (item && item.releaseDate) {
+    const diff = Math.round((new Date(item.releaseDate + 'T00:00:00') - new Date(todayIso() + 'T00:00:00')) / 86400000);
+    if (diff === 0) line = `${name} is releasing today`;
+    else if (diff === 1) line = `${name} is releasing in 1 day`;
+    else if (diff > 1 && diff <= 30) line = `${name} is releasing in ${diff} days`;
+    else if (diff > 30) line = `${name} is releasing on ${formatDmy(item.releaseDate)}`;
+    else line = `${name} released on ${formatDmy(item.releaseDate)}`;
+  } else {
+    line = `${name} (Release TBA)`;
+  }
+  return info.url ? `${line}\n${info.url}` : line;
+}
 function shareRadarGame(item) {
   const info = radarShareInfo(item);
-  if (!info.url) { toast('No link available to share.'); return; }
-  navigator.clipboard.writeText(info.url)
-    .then(() => toast(`Copied ${info.source} link for "${item.name}" — ready for Discord!`))
+  const text = formatRadarShareText(item);
+  navigator.clipboard.writeText(text)
+    .then(() => toast(`Copied ${info.source} share message for "${item.name}"!`))
     .catch(() => toast('Could not access clipboard'));
 }
+
+// ---- Discord Rich Presence sync ----
+let lastRpcKey = '';
+function syncDiscordPresence() {
+  if (!appSettings || !appSettings.discordRpcEnabled) return;
+  let details = 'Working in Critical Hit Studio';
+  let stateText = 'Planning upcoming videos';
+  let gameName = '';
+  const openG = openId ? findGame(openId) : null;
+  if (openG) {
+    gameName = openG.name || '';
+    details = `${openG.stage || 'Working'}: ${gameName}`;
+    stateText = 'Production Board';
+  } else if (view === 'thumbnail') {
+    const pg = tcState.selectedGameId ? findGame(tcState.selectedGameId) : null;
+    gameName = pg ? pg.name : '';
+    details = pg ? `Packaging: ${pg.name}` : 'Packaging Videos';
+    stateText = tcState.pkgTab === 'desc' ? 'Writing YouTube Description' : (tcState.pkgTab === 'templates' ? 'Editing Description Templates' : 'Checking Thumbnails');
+  } else if (view === 'radar') {
+    details = 'Scanning Game Radar';
+    stateText = radarState.tab === 'updates' ? 'Tracking Updates & Events' : 'Upcoming Releases & Hype';
+  } else if (view === 'calendar') {
+    details = 'Planning Upload Schedule';
+    stateText = 'Production Calendar';
+  } else if (view === 'journal') {
+    details = 'Writing Creator Journal';
+    stateText = 'Notes & Ideas';
+  } else if (view === 'stats') {
+    details = 'Reviewing Channel Stats';
+    stateText = 'Production Analytics';
+  } else if (view === 'home') {
+    details = 'Critical Hit Studio';
+    stateText = 'Studio Dashboard';
+  } else {
+    details = 'Managing Production Board';
+    stateText = `${state.games.length} games tracked`;
+  }
+  const key = `${details}|${stateText}`;
+  if (key === lastRpcKey) return;
+  lastRpcKey = key;
+  fetch('/api/discord/presence', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ details, state: stateText, gameName })
+  }).catch(() => {});
+}
+async function refreshDiscordStatus() {
+  const el = $('discordRpcMsg'); if (!el) return;
+  try {
+    const st = await api('/api/discord/status');
+    if (!st.enabled) { el.textContent = st.lastError || 'Disabled.'; el.className = 'muted small'; }
+    else if (st.connected) { el.textContent = 'Connected to Discord Rich Presence ✓'; el.className = 'small'; el.style.color = 'var(--ok)'; }
+    else { el.textContent = st.lastError || 'Waiting for Discord desktop app…'; el.className = 'muted small'; el.style.color = ''; }
+  } catch (e) { el.textContent = ''; }
+}
+const saveDiscordSettings = async () => {
+  const enabled = $('setDiscordOn') ? $('setDiscordOn').checked : false;
+  const showGame = $('setDiscordShowGame') ? $('setDiscordShowGame').checked : true;
+  const clientId = $('setDiscordId') ? $('setDiscordId').value.trim() : '';
+  await putJson('/api/settings', { discordRpcEnabled: enabled, discordRpcShowGame: showGame, discordClientId: clientId });
+  await loadSettings();
+  lastRpcKey = '';
+  syncDiscordPresence();
+  setTimeout(refreshDiscordStatus, 450);
+};
+if ($('discordSave')) $('discordSave').onclick = async () => { await saveDiscordSettings(); toast('Discord Rich Presence settings saved'); };
+if ($('discordTest')) $('discordTest').onclick = () => refreshDiscordStatus();
+if ($('setDiscordOn')) $('setDiscordOn').onchange = saveDiscordSettings;
+if ($('setDiscordShowGame')) $('setDiscordShowGame').onchange = saveDiscordSettings;
 
 const radarState = {
   tab: 'upcoming',
@@ -3739,8 +3834,17 @@ function renderRadar() {
   root.querySelectorAll('[data-rev-share]').forEach((b) => {
     b.onclick = () => {
       const ev = (state.radarEvents || []).find((x) => x.id === b.dataset.revShare); if (!ev) return;
-      const txt = ev.url && safeUrl(ev.url) ? ev.url : `${ev.game ? ev.game + ' — ' : ''}${ev.title} (${ev.date})`;
-      navigator.clipboard.writeText(txt).then(() => toast('Copied update info for Discord!')).catch(() => toast('Could not access clipboard'));
+      const name = `${ev.game ? ev.game + ' — ' : ''}${ev.title || 'Update'}`;
+      let line = name;
+      if (ev.date) {
+        const diff = Math.round((new Date(ev.date + 'T00:00:00') - new Date(todayIso() + 'T00:00:00')) / 86400000);
+        if (diff === 0) line = `${name} is dropping today`;
+        else if (diff === 1) line = `${name} is dropping in 1 day`;
+        else if (diff > 1 && diff <= 30) line = `${name} is dropping in ${diff} days`;
+        else line = `${name} is dropping on ${formatDmy(ev.date)}`;
+      }
+      const txt = ev.url && safeUrl(ev.url) ? `${line}\n${ev.url}` : line;
+      navigator.clipboard.writeText(txt).then(() => toast('Copied update share message for Discord!')).catch(() => toast('Could not access clipboard'));
     };
   });
   root.querySelectorAll('[data-rev-del]').forEach((b) => {
@@ -3786,7 +3890,10 @@ function renderRadar() {
   root.querySelectorAll('[data-sn-share]').forEach((b) => {
     b.onclick = () => {
       const it = steamFeedState.items[+b.dataset.snShare]; if (!it) return;
-      navigator.clipboard.writeText(it.url || it.title).then(() => toast('Copied Steam announcement link for Discord!')).catch(() => toast('Could not access clipboard'));
+      const w = (state.steamWatches || []).find((x) => x.appId === it.appId);
+      const prefix = w && w.name ? `${w.name} — ` : '';
+      const txt = it.url ? `${prefix}${it.title}\n${it.url}` : `${prefix}${it.title}`;
+      navigator.clipboard.writeText(txt).then(() => toast('Copied Steam announcement for Discord!')).catch(() => toast('Could not access clipboard'));
     };
   });
   root.querySelectorAll('[data-sn-pin]').forEach((b) => {

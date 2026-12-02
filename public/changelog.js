@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.8.5',
+      title: 'Discord Rich Presence & Formatted Share Messages',
+      items: [
+        'Added built-in Discord Rich Presence (Settings → Connections → Discord Rich Presence) with zero extra dependencies — shows your live studio activity on Discord with an optional spoiler-free toggle to hide active game titles.',
+        'Upgraded Radar, Updates & Events, and Steam Dev Feed Share buttons to copy clean, Discord-ready messages (e.g. "[GAME] is releasing in X days / on DD/MM/YYYY" + Steam Store / IGDB link on the next line).'
+      ]
+    },
+    {
       version: '2.8.0',
       title: 'Radar Updates & Events Tracker + Official Steam Dev Feed',
       items: [

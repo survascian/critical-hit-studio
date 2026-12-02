@@ -52,6 +52,7 @@ function startServer(opts) {
 
   const radarCache = new Map();
   const steamNewsCache = new Map();
+  const sgdbIconCache = new Map();
   const discordRpc = new DiscordRpc();
   const syncDiscordRpc = () => {
     const s = getSettings();
@@ -296,7 +297,7 @@ function startServer(opts) {
         const VALID_START = ['home', 'board', 'calendar', 'stats', 'journal', 'thumbnail', 'radar', 'hitlist'];
         if (req.method === 'GET') {
           const s = getSettings();
-          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordClientId: s.discordClientId || '' });
+          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
         }
         if (req.method === 'PUT') {
           const b = JSON.parse((await readBody(req, 100 * 1024)).toString('utf8'));
@@ -330,6 +331,7 @@ function startServer(opts) {
           if (typeof b.startPage === 'string' && VALID_START.includes(b.startPage)) s.startPage = b.startPage;
           if (typeof b.discordRpcEnabled === 'boolean') s.discordRpcEnabled = b.discordRpcEnabled;
           if (typeof b.discordRpcShowGame === 'boolean') s.discordRpcShowGame = b.discordRpcShowGame;
+          if (typeof b.discordRpcArtMode === 'string' && ['icon', 'poster', 'logo'].includes(b.discordRpcArtMode)) s.discordRpcArtMode = b.discordRpcArtMode;
           if (typeof b.discordClientId === 'string') s.discordClientId = b.discordClientId.trim().slice(0, 32);
           writeJsonAtomic(settingsFile, s, 0o600);
           igdb.reset();
@@ -345,7 +347,22 @@ function startServer(opts) {
       }
       if (p === '/api/discord/presence' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8'));
-        discordRpc.setPresence({ details: b.details, state: b.state, gameName: b.gameName, largeImage: b.largeImage });
+        const s = getSettings();
+        const artMode = ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon';
+        let artUrl = '';
+        if (s.discordRpcShowGame !== false && artMode !== 'logo' && b.gameName) {
+          if (artMode === 'icon' && s.sgdbApiKey) {
+            const cKey = (b.sgdbId ? 'id:' + b.sgdbId : 'name:' + String(b.gameName).trim().toLowerCase());
+            if (sgdbIconCache.has(cKey)) {
+              artUrl = sgdbIconCache.get(cKey) || '';
+            } else {
+              artUrl = (await sgdb.bestIconUrl(b.gameName, b.sgdbId, s.sgdbApiKey)) || '';
+              sgdbIconCache.set(cKey, artUrl);
+            }
+          }
+          if (!artUrl && b.largeImage) artUrl = b.largeImage;
+        }
+        discordRpc.setPresence({ details: b.details, state: b.state, gameName: b.gameName, largeImage: artUrl });
         return sendJson(res, 200, discordRpc.status());
       }
 

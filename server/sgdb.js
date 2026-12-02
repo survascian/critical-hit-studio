@@ -6,7 +6,7 @@ const SGDB_BASE = process.env.CHL_SGDB_URL || 'https://www.steamgriddb.com/api/v
 
 class SgdbError extends Error { constructor(message, status) { super(message); this.status = status || 502; } }
 
-const KINDS = { grid: 'grids', hero: 'heroes', logo: 'logos' };        // grid = poster, hero = wide banner
+const KINDS = { grid: 'grids', hero: 'heroes', logo: 'logos', icon: 'icons' }; // grid = poster, hero = wide banner, icon = square icon
 const POSTER_SIZES = '600x900,342x482,660x930';                          // SteamGridDB's portrait sizes
 
 async function call(pathAndQuery, key) {
@@ -72,4 +72,23 @@ async function download(url, kind, gameId) {
   return { name: `sgdb_${KINDS[kind] ? kind : 'img'}_${parseInt(gameId, 10) || 0}_${hash}.${ext}`, buf };
 }
 
-module.exports = { search, assets, download, SgdbError, KINDS };
+async function bestIconUrl(gameName, sgdbId, key) {
+  if (!key) return null;
+  let gid = parseInt(sgdbId, 10) || 0;
+  if (!gid && gameName) {
+    try {
+      const hits = await search(gameName, key);
+      if (hits.length) gid = hits[0].id;
+    } catch (e) { return null; }
+  }
+  if (!gid) return null;
+  try {
+    const list = await assets('icon', gid, key);
+    const usable = list.find((x) => x && ((x.mime && /^image\/(png|jpeg|webp)$/i.test(x.mime)) || /\.(png|jpe?g|webp)(\?|$)/i.test(x.url || '')));
+    if (usable && usable.url) return usable.url;
+    const withThumb = list.find((x) => x && x.thumb && /\.(png|jpe?g|webp)(\?|$)/i.test(x.thumb));
+    return withThumb ? withThumb.thumb : null;
+  } catch (e) { return null; }
+}
+
+module.exports = { search, assets, download, bestIconUrl, SgdbError, KINDS };

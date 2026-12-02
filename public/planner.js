@@ -2157,6 +2157,7 @@ function openSettings(tab) {
   $('setUseScores').checked = !!appSettings.useScores;
   if ($('setDiscordOn')) $('setDiscordOn').checked = !!appSettings.discordRpcEnabled;
   if ($('setDiscordShowGame')) $('setDiscordShowGame').checked = appSettings.discordRpcShowGame !== false;
+  if ($('setDiscordArtMode')) $('setDiscordArtMode').value = appSettings.discordRpcArtMode || 'icon';
   if ($('setDiscordId')) $('setDiscordId').value = appSettings.discordClientId || '';
   refreshDiscordStatus();
   renderFormatSettings(); renderOwnershipSettings();
@@ -3282,9 +3283,11 @@ function syncDiscordPresence() {
   let stateText = 'Planning upcoming videos';
   let gameName = '';
   let largeImage = '';
+  let sgdbId = null;
   const openG = openId ? findGame(openId) : null;
   if (openG) {
     gameName = openG.name || '';
+    sgdbId = openG.sgdbId || null;
     largeImage = gameRemoteCoverOf(openG);
     details = `${openG.stage || 'Working'}: ${gameName}`;
     stateText = 'Production Board';
@@ -3292,6 +3295,7 @@ function syncDiscordPresence() {
     const pg = tcState.selectedGameId ? findGame(tcState.selectedGameId) : null;
     if (pg && tcState.pkgTab !== 'templates') {
       gameName = pg.name || '';
+      sgdbId = pg.sgdbId || null;
       largeImage = gameRemoteCoverOf(pg);
       details = `Packaging: ${pg.name}`;
     } else {
@@ -3317,13 +3321,13 @@ function syncDiscordPresence() {
     details = 'Managing Production Board';
     stateText = `${state.games.length} games tracked`;
   }
-  const key = `${details}|${stateText}|${largeImage}`;
+  const key = `${details}|${stateText}|${largeImage}|${sgdbId || ''}|${appSettings.discordRpcArtMode || 'icon'}`;
   if (key === lastRpcKey) return;
   lastRpcKey = key;
   fetch('/api/discord/presence', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ details, state: stateText, gameName, largeImage })
+    body: JSON.stringify({ details, state: stateText, gameName, largeImage, sgdbId })
   }).catch(() => {});
 }
 async function refreshDiscordStatus() {
@@ -3338,8 +3342,9 @@ async function refreshDiscordStatus() {
 const saveDiscordSettings = async () => {
   const enabled = $('setDiscordOn') ? $('setDiscordOn').checked : false;
   const showGame = $('setDiscordShowGame') ? $('setDiscordShowGame').checked : true;
+  const artMode = $('setDiscordArtMode') ? $('setDiscordArtMode').value : 'icon';
   const clientId = $('setDiscordId') ? $('setDiscordId').value.trim() : '';
-  await putJson('/api/settings', { discordRpcEnabled: enabled, discordRpcShowGame: showGame, discordClientId: clientId });
+  await putJson('/api/settings', { discordRpcEnabled: enabled, discordRpcShowGame: showGame, discordRpcArtMode: artMode, discordClientId: clientId });
   await loadSettings();
   lastRpcKey = '';
   syncDiscordPresence();
@@ -3349,6 +3354,7 @@ if ($('discordSave')) $('discordSave').onclick = async () => { await saveDiscord
 if ($('discordTest')) $('discordTest').onclick = () => refreshDiscordStatus();
 if ($('setDiscordOn')) $('setDiscordOn').onchange = saveDiscordSettings;
 if ($('setDiscordShowGame')) $('setDiscordShowGame').onchange = saveDiscordSettings;
+if ($('setDiscordArtMode')) $('setDiscordArtMode').onchange = saveDiscordSettings;
 
 const radarState = {
   tab: 'upcoming',

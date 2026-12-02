@@ -469,7 +469,14 @@
               <h4>Discord Rich Presence</h4>
               <p class="muted small">Works out of the box — shows what you're working on in Critical Hit Studio on your Discord profile, with the game's poster and the CHS badge in the bottom-right when editing a specific game.</p>
               <label class="inline-check"><input type="checkbox" id="setDiscordOn"> Enable Discord Rich Presence</label>
-              <label class="inline-check"><input type="checkbox" id="setDiscordShowGame" checked> Show active game title &amp; poster <small class="muted">(turn off for spoiler-free generic status)</small></label>
+              <label class="inline-check"><input type="checkbox" id="setDiscordShowGame" checked> Show active game title &amp; artwork <small class="muted">(turn off for spoiler-free generic status)</small></label>
+              <label style="margin-top:8px">Game artwork style
+                <select id="setDiscordArtMode" class="field">
+                  <option value="icon">Square Icon (SteamGridDB → Poster fallback)</option>
+                  <option value="poster">Game Poster (IGDB)</option>
+                  <option value="logo">Critical Hit Studio Logo Only</option>
+                </select>
+              </label>
               <div class="row">
                 <button id="discordTest" class="btn" type="button">Check Status</button>
                 <span class="muted small" id="discordRpcMsg"></span>

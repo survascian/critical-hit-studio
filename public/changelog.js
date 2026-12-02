@@ -6,6 +6,13 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.8.7',
+      title: 'Discord Rich Presence Artwork Picker (SteamGridDB Square Icons)',
+      items: [
+        'Added a Game Artwork Style selector under Settings → Connections → Discord Rich Presence: choose between Square Icon (auto-fetched from SteamGridDB with IGDB poster fallback), Game Poster (IGDB), or Critical Hit Studio Logo Only — alongside the spoiler-free privacy toggle.'
+      ]
+    },
+    {
       version: '2.8.6',
       title: 'One-Click Discord Rich Presence & Dynamic Game Poster Artwork',
       items: [

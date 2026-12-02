@@ -729,6 +729,37 @@ body:not([data-view="board"]) #board { display: none !important; }
 .radar-peek-sum { font-size: 14px; line-height: 1.5; color: #c9d0df; max-height: 170px; overflow-y: auto; margin: 0; }
 
 .cal-item.cal-rel { background: rgba(255,199,0,.12); border-color: rgba(255,199,0,.55); color: #ffe082; border-left-color: #ffc700; }
+.cal-item.cal-evt { background: rgba(168,85,247,.14); border-color: rgba(168,85,247,.55); color: #d8b4fe; border-left-color: #a855f7; }
+
+/* ---- v2.8.0: Radar Updates & Events Tab + Live Steam Dev Feed ---- */
+.rad-upd-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+@media (max-width: 980px) { .rad-upd-wrap { grid-template-columns: 1fr; } }
+.rad-upd-sec { background: rgba(22,25,32,.86); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.rad-upd-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rad-upd-head h3 { margin: 0; font: 800 13px 'Orbitron', sans-serif; letter-spacing: .09em; text-transform: uppercase; color: var(--rad-accent, var(--yellow)); }
+.rad-evt-form { background: #0f1117; border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.rad-evt-list, .rad-news-list { display: flex; flex-direction: column; gap: 8px; }
+.rad-evt-card { background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--ev-c, #a855f7); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; transition: border-color .16s, transform .16s; }
+.rad-evt-card:hover { border-color: var(--ev-c, #a855f7); transform: translateY(-1px); }
+.rad-evt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rad-evt-kind { font: 800 9.5px 'Orbitron', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--ev-c, #a855f7); }
+.rad-evt-title { font: 700 16px/1.2 'Rajdhani', sans-serif; color: var(--text); }
+.rad-evt-notes { font-size: 13px; color: var(--mute); line-height: 1.4; }
+.rad-evt-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.rad-evt-acts .btn { padding: 4px 9px; font-size: 10px; }
+.rad-watch-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rad-watch-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: #0f1117; border: 1px solid var(--line); font: 700 12.5px 'Rajdhani', sans-serif; color: var(--text); }
+.rad-watch-chip button { background: none; border: 0; color: var(--mute); cursor: pointer; font-size: 11px; padding: 0; line-height: 1; }
+.rad-watch-chip button:hover { color: var(--bad); }
+.rad-steam-res { display: flex; flex-direction: column; gap: 5px; max-height: 210px; overflow-y: auto; }
+.rad-steam-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 9px; border-radius: 8px; background: #0f1117; border: 1px solid var(--line); }
+.rad-steam-item img { width: 54px; height: 22px; object-fit: cover; border-radius: 4px; flex: none; }
+.rad-news-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; transition: border-color .15s; }
+.rad-news-card:hover { border-color: #464f66; }
+.rad-news-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--mute); }
+.rad-news-game { font: 800 10px 'Orbitron', sans-serif; letter-spacing: .07em; color: #66c0f4; text-transform: uppercase; }
+.rad-news-title { font: 700 15px/1.25 'Rajdhani', sans-serif; color: var(--text); }
+.rad-news-snip { font-size: 13px; color: #b5bdd0; line-height: 1.4; }
 
 .home-prog-wrap { display: flex; align-items: center; gap: 7px; margin-top: 2px; }
 .home-prog { flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }

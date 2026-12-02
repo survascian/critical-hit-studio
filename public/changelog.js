@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.8.0',
+      title: 'Radar Updates & Events Tracker + Official Steam Dev Feed',
+      items: [
+        'Added a new ⚡ UPDATES & EVENTS tab on Game Radar for tracking major free updates, expansions, betas, and showcases (like the Dec 11 Marathon update or No Man\'s Sky free expansions) — synced directly to Calendar, .ics export, and the Home "Coming Up Soon" strip.',
+        'Added a zero-setup Official Steam Dev Feed: search and watch any updating or live-service game on Steam (no API key required) to pull official developer announcements, share them to Discord, or pin any announced update to your Calendar in one click.'
+      ]
+    },
+    {
       version: '2.7.1',
       title: 'Radar Platform Themes, Fixed Action Buttons & Steam/Discord Share',
       items: [

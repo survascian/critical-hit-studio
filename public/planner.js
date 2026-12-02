@@ -38,7 +38,7 @@ const safeUrl = (u) => (/^(\/media\/|https?:\/\/)/.test(u || '') ? u : '');
 // single quotes: the result is placed inside double-quoted style="" attributes
 const cssUrl = (u) => (safeUrl(u) ? `url('${safeUrl(u).replace(/['"<>\s]/g, (c) => encodeURIComponent(c))}')` : 'none');
 
-let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [], ytDescTemplate: '', ytDescTemplates: null, ytCreditPresets: null };
+let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [], radarEvents: [], steamWatches: [], ytDescTemplate: '', ytDescTemplates: null, ytCreditPresets: null };
 const PL = CHL_PLAN;   // formats, scratchpad, recap, stuck/forecast, upload buffer (plan.js)
 let appSettings = { igdbConfigured: false, igdbClientId: '', igdbHasSecret: false, youtubeHasKey: false, theme: 'default', accentColor: '#e60000', showHitList: true, useScores: false, startPage: 'home' };
 const DEFAULT_OWNERSHIPS = [{ id: 'owned', label: 'Owned', color: '#2ECC71' }, { id: 'shanks', label: 'Shanks', color: '#FB923C' }];
@@ -1313,6 +1313,11 @@ function buildIcs() {
     L.push('BEGIN:VEVENT', 'UID:chl-rel-' + w.igdbId + '@critical-hit-studio', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + gcalDate(w.releaseDate), 'DTEND;VALUE=DATE:' + gcalDate(addDays(w.releaseDate, 1)),
       'SUMMARY:' + icsEsc('Game Release: ' + w.name), 'DESCRIPTION:' + icsEsc('Tracked from Critical Hit Studio Radar.'), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   });
+  (Array.isArray(state.radarEvents) ? state.radarEvents : []).forEach((ev) => {
+    if (!ev || !ev.date || ev.onCalendar === false) return;
+    L.push('BEGIN:VEVENT', 'UID:chl-evt-' + ev.id + '@critical-hit-studio', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + gcalDate(ev.date), 'DTEND;VALUE=DATE:' + gcalDate(addDays(ev.date, 1)),
+      'SUMMARY:' + icsEsc((ev.game ? ev.game + ': ' : '') + (ev.title || 'Update')), 'DESCRIPTION:' + icsEsc(ev.notes || 'Tracked update/event in Critical Hit Studio Radar.'), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+  });
   const c = cadenceOf(); const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   PL.nextSlots(c.days, todayIso(), 7).slice(0, c.days.length).forEach((d) => {
     const wd = new Date(d + 'T00:00:00').getDay();
@@ -1621,6 +1626,9 @@ function renderCalendar() {
   (Array.isArray(state.releaseWatches) ? state.releaseWatches : []).forEach((w) => {
     if (w && w.releaseDate) (byDate[w.releaseDate] = byDate[w.releaseDate] || []).push({ kind: 'rel', w });
   });
+  (Array.isArray(state.radarEvents) ? state.radarEvents : []).forEach((ev) => {
+    if (ev && ev.date && ev.onCalendar !== false) (byDate[ev.date] = byDate[ev.date] || []).push({ kind: 'evt', ev });
+  });
   const today = todayIso();
   let html = `<div class="cal-head"><button class="btn" id="calPrev" aria-label="Previous month">‹</button><h3>${esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</h3><button class="btn" id="calNext" aria-label="Next month">›</button><button class="btn" id="calToday">Today</button><button class="btn" id="calExport" title="Download your dates as a calendar file Google Calendar can import">⇪ Google Calendar</button><span class="muted small cal-hint">Drag a game onto a day to set its date</span></div><div class="cal-grid">` +
     ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div class="cal-dow">${d}</div>`).join('');
@@ -1633,6 +1641,10 @@ function renderCalendar() {
       items.slice(0, 3).map((it) => {
         if (it.kind === 'rel') {
           return `<button class="cal-item cal-rel" data-rel-id="${esc(it.w.igdbId)}" title="Tracked release: ${esc(it.w.name)} (${esc(iso)})">📅 ${esc(it.w.name)}</button>`;
+        }
+        if (it.kind === 'evt') {
+          const lbl = (it.ev.game ? it.ev.game + ' · ' : '') + (it.ev.title || 'Update');
+          return `<button class="cal-item cal-evt" data-evt-id="${esc(it.ev.id)}" title="Tracked update/event: ${esc(lbl)} (${esc(iso)})">⚡ ${esc(lbl)}</button>`;
         }
         const g = it.g;
         return `<button class="cal-item${!DONE_STAGES.includes(g.stage) && iso < today ? ' over' : ''}" data-id="${esc(g.id)}" style="--stage:${(STAGES.find((s) => s.id === g.stage) || STAGES[0]).color}" title="${esc(g.name)} · ${esc(g.stage)}">${esc(g.name)}</button>`;
@@ -1654,6 +1666,9 @@ function renderCalendar() {
       const w = (state.releaseWatches || []).find((x) => x.igdbId === id);
       if (w) openRadarPeek(w);
     };
+  });
+  box.querySelectorAll('[data-evt-id]').forEach((b) => {
+    b.onclick = () => { radarState.tab = 'updates'; view = 'radar'; renderBoard(); };
   });
   wireCalendarDnD(box);
 }
@@ -2362,7 +2377,7 @@ document.addEventListener('keydown', (e) => {
   try {
     const doc = await api('/api/planner');
     let migrated = false;
-    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], ytDescTemplate: typeof doc.ytDescTemplate === 'string' ? doc.ytDescTemplate : '', ytDescTemplates: Array.isArray(doc.ytDescTemplates) ? doc.ytDescTemplates : null, ytCreditPresets: Array.isArray(doc.ytCreditPresets) ? doc.ytCreditPresets : null, games: (doc.games || []).map((g) => {
+    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], radarEvents: Array.isArray(doc.radarEvents) ? doc.radarEvents : [], steamWatches: Array.isArray(doc.steamWatches) ? doc.steamWatches : [], ytDescTemplate: typeof doc.ytDescTemplate === 'string' ? doc.ytDescTemplate : '', ytDescTemplates: Array.isArray(doc.ytDescTemplates) ? doc.ytDescTemplates : null, ytCreditPresets: Array.isArray(doc.ytCreditPresets) ? doc.ytCreditPresets : null, games: (doc.games || []).map((g) => {
       const game = Object.assign({ stage: 'Backlogged', developers: [], genres: [], platforms: [], publishers: [], hype: 0, hoursPlayed: 0 }, g);
       // "Played on" used to be free text; it is now one of the platform ids. Convert old values once.
       if (game.playedOn && !P.byId(game.playedOn)) {
@@ -3122,17 +3137,22 @@ function renderHome() {
     return `<button type="button" class="home-tile" data-home-nav="${t.view}" style="--tile-c:${t.color}">${inner}</button>`;
   }).join('');
 
-  const soonReleases = (Array.isArray(state.releaseWatches) ? state.releaseWatches : [])
-    .map((w) => {
+  const soonReleases = [
+    ...(Array.isArray(state.releaseWatches) ? state.releaseWatches : []).map((w) => {
       if (!w || !w.releaseDate) return null;
       const diff = Math.round((new Date(w.releaseDate + 'T00:00:00') - new Date(todayIso() + 'T00:00:00')) / 86400000);
-      return (diff >= 0 && diff <= 7) ? { w, diff } : null;
+      return (diff >= 0 && diff <= 14) ? { kind: 'rel', id: String(w.igdbId), name: w.name, diff } : null;
+    }),
+    ...(Array.isArray(state.radarEvents) ? state.radarEvents : []).map((ev) => {
+      if (!ev || !ev.date || ev.onCalendar === false) return null;
+      const diff = Math.round((new Date(ev.date + 'T00:00:00') - new Date(todayIso() + 'T00:00:00')) / 86400000);
+      const lbl = (ev.game ? ev.game + ' · ' : '') + (ev.title || 'Update');
+      return (diff >= 0 && diff <= 14) ? { kind: 'evt', id: String(ev.id), name: '⚡ ' + lbl, diff } : null;
     })
-    .filter(Boolean)
-    .sort((a, b) => a.diff - b.diff);
+  ].filter(Boolean).sort((a, b) => a.diff - b.diff);
   const relStripHtml = soonReleases.length ? `<div class="home-rel-strip">
-    <span class="home-rel-lbl">📅 Releasing Soon</span>
-    <div class="home-rel-list">${soonReleases.map(({ w, diff }) => `<button type="button" class="home-rel-chip" data-home-rel="${esc(w.igdbId)}"><b>${diff === 0 ? 'TODAY' : `IN ${diff}D`}</b><span>${esc(w.name)}</span></button>`).join('')}</div>
+    <span class="home-rel-lbl">📅 Coming Up Soon</span>
+    <div class="home-rel-list">${soonReleases.map((r) => `<button type="button" class="home-rel-chip" data-home-rel="${esc(r.id)}" data-home-rel-kind="${r.kind}"><b>${r.diff === 0 ? 'TODAY' : `IN ${r.diff}D`}</b><span>${esc(r.name)}</span></button>`).join('')}</div>
   </div>` : '';
 
   root.innerHTML = `<div class="home-inner">
@@ -3181,6 +3201,7 @@ function renderHome() {
   });
   root.querySelectorAll('[data-home-rel]').forEach((b) => {
     b.onclick = () => {
+      if (b.dataset.homeRelKind === 'evt') { radarState.tab = 'updates'; view = 'radar'; renderBoard(); return; }
       const w = (state.releaseWatches || []).find((x) => String(x.igdbId) === b.dataset.homeRel);
       if (w) openRadarPeek(w);
     };
@@ -3353,21 +3374,62 @@ function radarMonthLabel(ym) {
   return isNaN(d) ? ym : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
+const RADAR_EVENT_KINDS = [
+  { id: 'update', label: '⚡ Major Update', color: '#a855f7' },
+  { id: 'expansion', label: '✨ Free Expansion', color: '#2ecc71' },
+  { id: 'dlc', label: '📦 DLC / Expansion', color: '#3b9eff' },
+  { id: 'beta', label: '🧪 Beta / Playtest', color: '#ff8a5b' },
+  { id: 'showcase', label: '📺 Showcase / Event', color: '#ffc700' }
+];
+const steamFeedState = { items: [], loading: false, loadedKey: '', error: '', showForm: false, prefill: null, searchQ: '', searchRes: [], searching: false };
+
+async function loadSteamFeed(force) {
+  const watches = Array.isArray(state.steamWatches) ? state.steamWatches : [];
+  const key = watches.map((w) => w.appId).sort((a, b) => a - b).join(',');
+  if (!key) { steamFeedState.items = []; steamFeedState.loadedKey = ''; steamFeedState.loading = false; return; }
+  if (!force && steamFeedState.loadedKey === key && steamFeedState.items.length) return;
+  if (steamFeedState.loading) return;
+  steamFeedState.loading = true;
+  steamFeedState.error = '';
+  if (view === 'radar' && radarState.tab === 'updates') renderRadar();
+  try {
+    const r = await api(`/api/steam/news?appids=${encodeURIComponent(key)}${force ? '&force=1' : ''}`);
+    steamFeedState.items = Array.isArray(r.items) ? r.items : [];
+    steamFeedState.loadedKey = key;
+  } catch (e) {
+    steamFeedState.error = e.message || 'Could not load Steam announcements.';
+  }
+  steamFeedState.loading = false;
+  if (view === 'radar' && radarState.tab === 'updates') renderRadar();
+}
+
 function renderRadar() {
   const root = $('radarView');
   if (!root) return;
-  if (!appSettings.igdbConfigured) {
+  const isUpdatesTab = radarState.tab === 'updates';
+  if (!appSettings.igdbConfigured && !isUpdatesTab) {
     root.innerHTML = `<div class="radar-page"><div class="radar-empty">
-      <h3>IGDB is required for Radar</h3>
-      <p>Connect your free Twitch / IGDB credentials in Settings to see the most hyped upcoming releases and trending recent games.</p>
-      <button type="button" class="btn primary" id="radarSetupBtn">Open IGDB Settings</button>
+      <h3>IGDB is required for Upcoming &amp; Trending Radar</h3>
+      <p>Connect your free Twitch / IGDB credentials in Settings, or switch to <b>Updates &amp; Events</b> to track major game updates and Steam announcements without IGDB.</p>
+      <div class="row" style="justify-content:center">
+        <button type="button" class="btn primary" id="radarSetupBtn">Open IGDB Settings</button>
+        <button type="button" class="btn" id="radarGoUpdatesBtn">⚡ Open Updates &amp; Events</button>
+      </div>
     </div></div>`;
     $('radarSetupBtn').onclick = () => openSettings('connections');
+    $('radarGoUpdatesBtn').onclick = () => { radarState.tab = 'updates'; renderRadar(); };
     return;
   }
-  if ((!radarState.data || radarState.loadedDays !== radarState.days) && !radarState.loading && !radarState.error) {
+  if (!isUpdatesTab && (!radarState.data || radarState.loadedDays !== radarState.days) && !radarState.loading && !radarState.error) {
     loadRadar(false);
     return;
+  }
+  if (isUpdatesTab) {
+    const watches = Array.isArray(state.steamWatches) ? state.steamWatches : [];
+    const wKey = watches.map((w) => w.appId).sort((a, b) => a - b).join(',');
+    if (wKey && steamFeedState.loadedKey !== wKey && !steamFeedState.loading && !steamFeedState.error) {
+      loadSteamFeed(false);
+    }
   }
 
   const platRule = RADAR_PLAT_FILTERS.find((x) => x.id === radarState.plat) || RADAR_PLAT_FILTERS[0];
@@ -3423,7 +3485,107 @@ function renderRadar() {
   };
 
   let bodyHtml = '';
-  if (radarState.loading && !radarState.data) {
+  if (isUpdatesTab) {
+    const evts = (Array.isArray(state.radarEvents) ? state.radarEvents : []).slice().sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+    const watches = Array.isArray(state.steamWatches) ? state.steamWatches : [];
+    const watchById = new Map(watches.map((w) => [w.appId, w]));
+    const pf = steamFeedState.prefill || {};
+    const formHtml = steamFeedState.showForm ? `<form id="radEvtForm" class="rad-evt-form">
+      <div class="grid2">
+        <label>Game / Franchise<input id="revGame" class="field" value="${esc(pf.game || '')}" placeholder="e.g. Marathon, No Man's Sky" required></label>
+        <label>Update / Event Title<input id="revTitle" class="field" value="${esc(pf.title || '')}" placeholder="e.g. Major Update, Worlds Part III" required></label>
+        <label>Target Date<input id="revDate" class="field" type="date" value="${esc(pf.date || '')}" required></label>
+        <label>Type<select id="revKind" class="field">${RADAR_EVENT_KINDS.map((k) => `<option value="${k.id}"${pf.kind === k.id ? ' selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
+      </div>
+      <label>Link <small>(optional — Steam announcement, blog post, trailer)</small><input id="revUrl" class="field" value="${esc(pf.url || '')}" placeholder="https://…"></label>
+      <label>Notes <small>(optional)</small><input id="revNotes" class="field" value="${esc(pf.notes || '')}" placeholder="Why it's a big deal / video angle…"></label>
+      <div class="row" style="justify-content:space-between;margin:4px 0 0">
+        <label class="inline-check"><input type="checkbox" id="revCal" checked> Show on Calendar &amp; Home</label>
+        <div class="row" style="margin:0;gap:6px">
+          <button type="button" class="btn" id="revCancel">Cancel</button>
+          <button type="submit" class="btn primary">Save Update</button>
+        </div>
+      </div>
+    </form>` : '';
+
+    const evtsHtml = evts.length ? `<div class="rad-evt-list">${evts.map((ev) => {
+      const kd = RADAR_EVENT_KINDS.find((k) => k.id === ev.kind) || RADAR_EVENT_KINDS[0];
+      const dLbl = radarDateLabel(ev.date);
+      const isSoon = dLbl === 'TODAY' || dLbl.startsWith('IN ');
+      const onCal = ev.onCalendar !== false;
+      return `<article class="rad-evt-card" style="--ev-c:${kd.color}">
+        <div class="rad-evt-top">
+          <span class="rad-evt-kind">${esc(kd.label)}</span>
+          <span class="radar-pill${isSoon ? ' soon' : ''}">${esc(dLbl)}${ev.date ? ' · ' + esc(ev.date) : ''}</span>
+        </div>
+        <div class="rad-evt-title">${ev.game ? `<b>${esc(ev.game)}</b> — ` : ''}${esc(ev.title || 'Update')}</div>
+        ${ev.notes ? `<div class="rad-evt-notes">${esc(ev.notes)}</div>` : ''}
+        <div class="rad-evt-acts">
+          <button type="button" class="btn radar-cal-btn${onCal ? ' on' : ''}" data-rev-cal="${esc(ev.id)}">${onCal ? '✓ On Calendar' : '📅 Calendar'}</button>
+          <button type="button" class="btn" data-rev-share="${esc(ev.id)}">🔗 Share</button>
+          ${ev.url && safeUrl(ev.url) ? `<a class="btn" href="${esc(safeUrl(ev.url))}" target="_blank" rel="noopener">Open ↗</a>` : ''}
+          <button type="button" class="btn danger" data-rev-del="${esc(ev.id)}" style="margin-left:auto">Remove</button>
+        </div>
+      </article>`;
+    }).join('')}</div>` : '<div class="muted small" style="padding:12px 2px">No custom updates tracked yet. Click <b>+ Track Update / Event</b> to pin major free updates, expansions, betas, or showcases (e.g. Marathon Dec 11 update) straight to your Radar &amp; Calendar.</div>';
+
+    const steamResHtml = steamFeedState.searchRes.length ? `<div class="rad-steam-res">${steamFeedState.searchRes.map((it) => {
+      const already = watchById.has(it.appId);
+      return `<div class="rad-steam-item">
+        <div class="row" style="margin:0;gap:8px;min-width:0;flex:1">
+          ${it.tinyImage && safeUrl(it.tinyImage) ? `<img src="${esc(safeUrl(it.tinyImage))}" alt="">` : ''}
+          <span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.name)}</span>
+        </div>
+        <button type="button" class="btn${already ? '' : ' primary'}" data-sw-add="${it.appId}" data-sw-name="${esc(it.name)}" ${already ? 'disabled' : ''}>${already ? 'Watching ✓' : '+ Watch'}</button>
+      </div>`;
+    }).join('')}</div>` : '';
+
+    const newsHtml = !watches.length
+      ? '<div class="muted small" style="padding:10px 2px">Search and watch live-service or updating games above (like <b>No Man\'s Sky</b>, <b>Marathon</b>, <b>Helldivers 2</b>, <b>Warframe</b>) to pull their official developer announcements directly from Steam — no API key required.</div>'
+      : (steamFeedState.loading && !steamFeedState.items.length
+        ? '<div class="muted small" style="padding:12px 2px">Fetching official Steam announcements…</div>'
+        : (steamFeedState.items.length ? `<div class="rad-news-list">${steamFeedState.items.map((n, i) => {
+            const w = watchById.get(n.appId);
+            const gName = (w && w.name) || `App ${n.appId}`;
+            return `<article class="rad-news-card">
+              <div class="rad-news-meta">
+                <span class="rad-news-game">${esc(gName)}</span>
+                <span>${esc(n.dateIso || '')}</span>
+              </div>
+              <div class="rad-news-title">${esc(n.title)}</div>
+              ${n.snippet ? `<div class="rad-news-snip">${esc(n.snippet)}${n.snippet.length >= 238 ? '…' : ''}</div>` : ''}
+              <div class="rad-evt-acts">
+                ${safeUrl(n.url) ? `<a class="btn" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">Read Announcement ↗</a>` : ''}
+                <button type="button" class="btn" data-sn-share="${i}">🔗 Share</button>
+                <button type="button" class="btn" data-sn-pin="${i}" title="Save as an upcoming tracked update/event on Radar &amp; Calendar">📅 Pin to Events</button>
+              </div>
+            </article>`;
+          }).join('')}</div>` : `<div class="muted small" style="padding:10px 2px">${esc(steamFeedState.error || 'No recent official announcements found for these games.')}</div>`));
+
+    bodyHtml = `<div class="rad-upd-wrap">
+      <section class="rad-upd-sec">
+        <div class="rad-upd-head">
+          <h3>⚡ Tracked Updates &amp; Events (${evts.length})</h3>
+          <button type="button" class="btn primary" id="radNewEvtBtn">${steamFeedState.showForm ? 'Close' : '+ Track Update / Event'}</button>
+        </div>
+        ${formHtml}
+        ${evtsHtml}
+      </section>
+      <section class="rad-upd-sec">
+        <div class="rad-upd-head">
+          <h3>📡 Official Steam Dev Feed</h3>
+          <button type="button" class="btn" id="radSteamRefBtn" ${steamFeedState.loading ? 'disabled' : ''}>${steamFeedState.loading ? 'Loading…' : '↻ Refresh Feed'}</button>
+        </div>
+        <div class="row" style="margin:0;gap:6px">
+          <input id="radSteamQ" class="field grow" type="search" value="${esc(steamFeedState.searchQ || '')}" placeholder="Search Steam to watch a game (e.g. No Man's Sky, Marathon)…">
+          <button type="button" class="btn" id="radSteamSearchBtn">${steamFeedState.searching ? '…' : 'Search'}</button>
+        </div>
+        ${steamResHtml}
+        ${watches.length ? `<div class="rad-watch-bar">${watches.map((w) => `<span class="rad-watch-chip">${esc(w.name)}<button type="button" data-sw-del="${w.appId}" title="Stop watching">✕</button></span>`).join('')}</div>` : ''}
+        ${newsHtml}
+      </section>
+    </div>`;
+  } else if (radarState.loading && !radarState.data) {
     bodyHtml = '<div class="radar-empty"><p>Scanning IGDB for hyped releases…</p></div>';
   } else if (radarState.error && !radarState.data) {
     bodyHtml = `<div class="radar-empty"><p class="err">${esc(radarState.error)}</p><button type="button" class="btn" id="radarRetryBtn">Try again</button></div>`;
@@ -3456,13 +3618,14 @@ function renderRadar() {
     bodyHtml = `<div class="radar-grid sz-${radarState.size}">${rawList.map(renderCard).join('')}</div>`;
   }
 
-  root.innerHTML = `<div class="radar-page" data-plat="${esc(platRule.id)}">
+  root.innerHTML = `<div class="radar-page" data-plat="${esc(isUpdatesTab ? 'all' : platRule.id)}">
     <div class="radar-head">
       <div class="radar-head-left">
-        <h2>Game Radar${platRule.short ? `<span class="radar-plat-tag">${esc(platRule.short)}</span>` : ''}</h2>
+        <h2>Game Radar${!isUpdatesTab && platRule.short ? `<span class="radar-plat-tag">${esc(platRule.short)}</span>` : ''}</h2>
         <div class="seg" role="tablist">
           <button type="button" class="${radarState.tab === 'upcoming' ? 'on' : ''}" data-rad-tab="upcoming">UPCOMING HYPE</button>
           <button type="button" class="${radarState.tab === 'trending' ? 'on' : ''}" data-rad-tab="trending">TRENDING RECENT</button>
+          <button type="button" class="${radarState.tab === 'updates' ? 'on' : ''}" data-rad-tab="updates">⚡ UPDATES &amp; EVENTS</button>
         </div>
         ${radarState.tab === 'upcoming' ? `<div class="seg" role="group" aria-label="Time window">
           <button type="button" class="${radarState.days === 30 ? 'on' : ''}" data-rad-days="30">30D</button>
@@ -3470,7 +3633,7 @@ function renderRadar() {
           <button type="button" class="${radarState.days === 365 ? 'on' : ''}" data-rad-days="365">1 YR</button>
         </div>` : ''}
       </div>
-      <div class="radar-head-right">
+      ${isUpdatesTab ? '' : `<div class="radar-head-right">
         <div class="seg" role="group" aria-label="Sort Radar">
           <button type="button" class="${radarState.sort === 'month' ? 'on' : ''}" data-rad-sort="month">BY MONTH</button>
           <button type="button" class="${radarState.sort === 'date' ? 'on' : ''}" data-rad-sort="date">BY DATE</button>
@@ -3482,12 +3645,12 @@ function renderRadar() {
           <button type="button" class="${radarState.size === 'l' ? 'on' : ''}" data-rad-size="l" title="Large posters">L</button>
         </div>
         <button type="button" class="btn" id="radarRefreshBtn" ${radarState.loading ? 'disabled' : ''}>${radarState.loading ? 'Scanning…' : '↻ Refresh'}</button>
-      </div>
+      </div>`}
     </div>
-    <div class="radar-filters">
+    ${isUpdatesTab ? '' : `<div class="radar-filters">
       ${RADAR_PLAT_FILTERS.map((f) => `<button type="button" class="qpill radar-plat-pill${radarState.plat === f.id ? ' on' : ''}" style="--pf-c:${f.color}" data-rad-plat="${f.id}"><span class="radar-plat-dot"></span>${esc(f.label)}</button>`).join('')}
       <span class="muted small" style="margin-left:auto">Click poster to peek · 📅 Calendar · 🔗 Share to Discord</span>
-    </div>
+    </div>`}
     ${bodyHtml}
   </div>`;
 
@@ -3538,6 +3701,102 @@ function renderRadar() {
   });
   root.querySelectorAll('[data-rad-peek]').forEach((b) => {
     b.onclick = () => { const it = byIgdbId.get(+b.dataset.radPeek); if (it) openRadarPeek(it); };
+  });
+
+  // Wire Updates & Events + Official Steam Feed controls
+  if ($('radNewEvtBtn')) $('radNewEvtBtn').onclick = () => { steamFeedState.showForm = !steamFeedState.showForm; steamFeedState.prefill = null; renderRadar(); };
+  if ($('revCancel')) $('revCancel').onclick = () => { steamFeedState.showForm = false; steamFeedState.prefill = null; renderRadar(); };
+  if ($('radEvtForm')) $('radEvtForm').onsubmit = (e) => {
+    e.preventDefault();
+    const game = $('revGame').value.trim();
+    const title = $('revTitle').value.trim();
+    const date = $('revDate').value.trim();
+    if (!title || !date) return;
+    state.radarEvents = Array.isArray(state.radarEvents) ? state.radarEvents : [];
+    state.radarEvents.push({
+      id: 'ev_' + Date.now().toString(36),
+      game,
+      title,
+      date,
+      kind: $('revKind').value || 'update',
+      url: $('revUrl').value.trim(),
+      notes: $('revNotes').value.trim(),
+      onCalendar: $('revCal').checked
+    });
+    steamFeedState.showForm = false;
+    steamFeedState.prefill = null;
+    save(true); renderRadar();
+    toast(`Tracked "${game ? game + ' — ' : ''}${title}" (${date})`);
+  };
+  root.querySelectorAll('[data-rev-cal]').forEach((b) => {
+    b.onclick = () => {
+      const ev = (state.radarEvents || []).find((x) => x.id === b.dataset.revCal); if (!ev) return;
+      ev.onCalendar = ev.onCalendar === false;
+      save(true); renderRadar();
+      toast(ev.onCalendar ? 'Shown on Calendar & Home' : 'Hidden from Calendar');
+    };
+  });
+  root.querySelectorAll('[data-rev-share]').forEach((b) => {
+    b.onclick = () => {
+      const ev = (state.radarEvents || []).find((x) => x.id === b.dataset.revShare); if (!ev) return;
+      const txt = ev.url && safeUrl(ev.url) ? ev.url : `${ev.game ? ev.game + ' — ' : ''}${ev.title} (${ev.date})`;
+      navigator.clipboard.writeText(txt).then(() => toast('Copied update info for Discord!')).catch(() => toast('Could not access clipboard'));
+    };
+  });
+  root.querySelectorAll('[data-rev-del]').forEach((b) => {
+    b.onclick = () => {
+      state.radarEvents = (state.radarEvents || []).filter((x) => x.id !== b.dataset.revDel);
+      save(true); renderRadar(); toast('Removed tracked update');
+    };
+  });
+  const doSteamSearch = async () => {
+    const q = ($('radSteamQ') ? $('radSteamQ').value : '').trim();
+    steamFeedState.searchQ = q;
+    if (q.length < 2) { steamFeedState.searchRes = []; renderRadar(); return; }
+    steamFeedState.searching = true; renderRadar();
+    try {
+      const r = await api('/api/steam/search?q=' + encodeURIComponent(q));
+      steamFeedState.searchRes = Array.isArray(r.results) ? r.results : [];
+    } catch (e) { toast(e.message || 'Steam search failed'); }
+    steamFeedState.searching = false; renderRadar();
+  };
+  if ($('radSteamSearchBtn')) $('radSteamSearchBtn').onclick = doSteamSearch;
+  if ($('radSteamQ')) $('radSteamQ').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); doSteamSearch(); } };
+  if ($('radSteamRefBtn')) $('radSteamRefBtn').onclick = () => loadSteamFeed(true);
+  root.querySelectorAll('[data-sw-add]').forEach((b) => {
+    b.onclick = () => {
+      const appId = +b.dataset.swAdd; const name = b.dataset.swName || '';
+      if (!appId) return;
+      state.steamWatches = Array.isArray(state.steamWatches) ? state.steamWatches : [];
+      if (!state.steamWatches.some((w) => w.appId === appId)) state.steamWatches.push({ appId, name });
+      steamFeedState.searchRes = []; steamFeedState.searchQ = '';
+      save(true); loadSteamFeed(true);
+      toast(`Watching official Steam updates for "${name}"`);
+    };
+  });
+  root.querySelectorAll('[data-sw-del]').forEach((b) => {
+    b.onclick = () => {
+      const appId = +b.dataset.swDel;
+      state.steamWatches = (state.steamWatches || []).filter((w) => w.appId !== appId);
+      steamFeedState.loadedKey = '';
+      save(true);
+      if (state.steamWatches.length) loadSteamFeed(true); else { steamFeedState.items = []; renderRadar(); }
+    };
+  });
+  root.querySelectorAll('[data-sn-share]').forEach((b) => {
+    b.onclick = () => {
+      const it = steamFeedState.items[+b.dataset.snShare]; if (!it) return;
+      navigator.clipboard.writeText(it.url || it.title).then(() => toast('Copied Steam announcement link for Discord!')).catch(() => toast('Could not access clipboard'));
+    };
+  });
+  root.querySelectorAll('[data-sn-pin]').forEach((b) => {
+    b.onclick = () => {
+      const it = steamFeedState.items[+b.dataset.snPin]; if (!it) return;
+      const w = (state.steamWatches || []).find((x) => x.appId === it.appId);
+      steamFeedState.prefill = { game: (w && w.name) || '', title: it.title, date: it.dateIso || todayIso(), kind: 'update', url: it.url || '', notes: it.snippet || '' };
+      steamFeedState.showForm = true;
+      renderRadar();
+    };
   });
 }
 

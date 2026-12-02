@@ -50,6 +50,14 @@ function startServer(opts) {
   }
 
   const radarCache = new Map();
+  const steamNewsCache = new Map();
+  const cleanSteamSnippet = (raw) => String(raw || '')
+    .replace(/\{STEAM_CLAN_IMAGE\}[^\s\]]+/g, '')
+    .replace(/\[\/?(?:h1|h2|h3|b|i|u|url|img|list|\*|quote|code|spoiler|previewyoutube|table|tr|td|th)[^\]]*\]/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 240);
 
   // ---------- helpers ----------
   function readBody(req, limit) {
@@ -390,6 +398,64 @@ function startServer(opts) {
         ]);
         if (g.coverId && !cover) d.warnings.push('Cover image could not be downloaded.');
         return sendJson(res, 200, { game: { ...g, cover, banner }, ttb: d.ttb, warnings: d.warnings });
+      }
+
+      // ----- Steam Public Store Search & Official Announcements Feed (no API key needed) -----
+      if (p === '/api/steam/search' && req.method === 'GET') {
+        const q = (url.searchParams.get('q') || '').trim();
+        if (q.length < 2) return sendJson(res, 200, { results: [] });
+        try {
+          const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=US`, {
+            headers: { 'User-Agent': 'CriticalHitStudio/2.8' }
+          });
+          if (!r.ok) return sendJson(res, 502, { error: 'Steam search unavailable' });
+          const j = await r.json();
+          const results = (Array.isArray(j.items) ? j.items : []).slice(0, 8).map((it) => ({
+            appId: Number(it.id),
+            name: String(it.name || ''),
+            tinyImage: typeof it.tiny_image === 'string' ? it.tiny_image : ''
+          })).filter((it) => it.appId > 0 && it.name);
+          return sendJson(res, 200, { results });
+        } catch (e) {
+          return sendJson(res, 502, { error: 'Could not reach Steam Store: ' + e.message });
+        }
+      }
+      if (p === '/api/steam/news' && req.method === 'GET') {
+        const force = url.searchParams.get('force') === '1';
+        const rawIds = (url.searchParams.get('appids') || '').split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0);
+        const ids = [...new Set(rawIds)].slice(0, 16);
+        if (!ids.length) return sendJson(res, 200, { items: [], fetchedAt: Date.now() });
+        const cacheKey = ids.slice().sort((a, b) => a - b).join(',');
+        const cached = steamNewsCache.get(cacheKey);
+        if (!force && cached && (Date.now() - cached.fetchedAt) < 15 * 60 * 1000) {
+          return sendJson(res, 200, cached);
+        }
+        const fetched = await Promise.all(ids.map(async (appId) => {
+          try {
+            const r = await fetch(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${appId}&count=8&maxlength=360&format=json`, {
+              headers: { 'User-Agent': 'CriticalHitStudio/2.8' }
+            });
+            if (!r.ok) return [];
+            const j = await r.json();
+            const all = (j && j.appnews && Array.isArray(j.appnews.newsitems)) ? j.appnews.newsitems : [];
+            const official = all.filter((n) => n && (n.feed_type === 1 || n.feedname === 'steam_community_announcements'));
+            const pick = (official.length ? official : all).slice(0, 4);
+            return pick.map((n) => ({
+              gid: String(n.gid || `${appId}_${n.date}`),
+              appId,
+              title: String(n.title || 'Update'),
+              url: typeof n.url === 'string' ? n.url : `https://store.steampowered.com/news/app/${appId}`,
+              timestamp: Number(n.date) || 0,
+              dateIso: n.date ? new Date(Number(n.date) * 1000).toISOString().slice(0, 10) : '',
+              snippet: cleanSteamSnippet(n.contents),
+              official: !!(n.feed_type === 1 || n.feedname === 'steam_community_announcements')
+            }));
+          } catch (e) { return []; }
+        }));
+        const items = fetched.flat().sort((a, b) => b.timestamp - a.timestamp).slice(0, 40);
+        const payload = { items, fetchedAt: Date.now() };
+        steamNewsCache.set(cacheKey, payload);
+        return sendJson(res, 200, payload);
       }
 
       // ----- static files -----

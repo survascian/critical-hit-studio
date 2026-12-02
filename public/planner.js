@@ -3194,14 +3194,30 @@ function renderHome() {
   });
 }
 
-// ------------------------------------------------------------------ RADAR Page (Upcoming Hype, Filters, Quick Peek & Add to Calendar)
+// ------------------------------------------------------------------ RADAR Page (Upcoming Hype, Platform Themes, Quick Peek, Share & Calendar)
 const RADAR_PLAT_FILTERS = [
-  { id: 'all', label: 'All Platforms', match: () => true },
-  { id: 'pc', label: 'PC', match: (ps) => ps.some((p) => /pc|windows|mac|linux|steam/i.test(p)) },
-  { id: 'ps', label: 'PlayStation', match: (ps) => ps.some((p) => /playstation|ps[45]/i.test(p)) },
-  { id: 'xbox', label: 'Xbox', match: (ps) => ps.some((p) => /xbox/i.test(p)) },
-  { id: 'switch', label: 'Switch', match: (ps) => ps.some((p) => /switch|nintendo/i.test(p)) }
+  { id: 'all', label: 'All Platforms', short: '', color: '#ffc700', match: () => true },
+  { id: 'pc', label: 'PC', short: 'PC / STEAM', color: '#66c0f4', match: (ps) => ps.some((p) => /pc|windows|mac|linux|steam/i.test(p)) },
+  { id: 'ps', label: 'PlayStation', short: 'PLAYSTATION', color: '#3b9eff', match: (ps) => ps.some((p) => /playstation|ps[45]/i.test(p)) },
+  { id: 'xbox', label: 'Xbox', short: 'XBOX', color: '#52b043', match: (ps) => ps.some((p) => /xbox/i.test(p)) },
+  { id: 'switch', label: 'Switch', short: 'NINTENDO', color: '#ff3b47', match: (ps) => ps.some((p) => /switch|nintendo/i.test(p)) }
 ];
+
+function radarShareInfo(item) {
+  if (!item) return { url: '', source: '' };
+  if (item.steamUrl && safeUrl(item.steamUrl)) return { url: item.steamUrl, source: 'Steam Store' };
+  if (item.officialUrl && safeUrl(item.officialUrl)) return { url: item.officialUrl, source: 'Official Site' };
+  if (item.igdbUrl && safeUrl(item.igdbUrl)) return { url: item.igdbUrl, source: 'IGDB' };
+  if (item.slug) return { url: 'https://www.igdb.com/games/' + encodeURIComponent(item.slug), source: 'IGDB' };
+  return { url: 'https://store.steampowered.com/search/?term=' + encodeURIComponent(item.name || ''), source: 'Steam Search' };
+}
+function shareRadarGame(item) {
+  const info = radarShareInfo(item);
+  if (!info.url) { toast('No link available to share.'); return; }
+  navigator.clipboard.writeText(info.url)
+    .then(() => toast(`Copied ${info.source} link for "${item.name}" — ready for Discord!`))
+    .catch(() => toast('Could not access clipboard'));
+}
 
 const radarState = {
   tab: 'upcoming',
@@ -3275,7 +3291,9 @@ function openRadarPeek(item) {
           ${existing
             ? `<button type="button" class="btn primary" id="peekOpenBoard">Open on Board (${esc(existing.stage)})</button>`
             : `<button type="button" class="btn" id="peekAddBacklog">+ Backlogged</button><button type="button" class="btn primary" id="peekAddPlanned">+ Planned</button>`}
-          ${item.releaseDate ? `<button type="button" class="btn${watched ? ' primary' : ''}" id="peekCalBtn">${watched ? '📅 On Calendar ✓' : '📅 Add Release to Calendar'}</button>` : ''}
+          ${item.releaseDate ? `<button type="button" class="btn${watched ? ' primary' : ''}" id="peekCalBtn">${watched ? '✓ On Calendar' : '📅 Calendar'}</button>` : ''}
+          <button type="button" class="btn" id="peekShareBtn" title="Copy link for Discord">🔗 Share (${esc(radarShareInfo(item).source)})</button>
+          ${item.steamUrl && safeUrl(item.steamUrl) ? `<a class="btn" href="${esc(safeUrl(item.steamUrl))}" target="_blank" rel="noopener">Steam ↗</a>` : ''}
         </div>
       </div>
     </div>`;
@@ -3284,6 +3302,7 @@ function openRadarPeek(item) {
   if ($('peekAddBacklog')) $('peekAddBacklog').onclick = async (e) => { await addFromRadar(item.igdbId, 'Backlogged', e.currentTarget); closeModal('radarPeekModal'); };
   if ($('peekAddPlanned')) $('peekAddPlanned').onclick = async (e) => { await addFromRadar(item.igdbId, 'Planned', e.currentTarget); closeModal('radarPeekModal'); };
   if ($('peekCalBtn')) $('peekCalBtn').onclick = () => { toggleReleaseWatch(item); openRadarPeek(item); };
+  if ($('peekShareBtn')) $('peekShareBtn').onclick = () => shareRadarGame(item);
   openModal('radarPeekModal');
 }
 
@@ -3374,10 +3393,16 @@ function renderRadar() {
     const dev = (item.developers && item.developers[0]) || (item.genres && item.genres[0]) || '';
     const plats = (item.platforms || []).slice(0, 3).join(' · ');
     const artStyle = safeUrl(item.coverUrl) ? `style="background-image:${cssUrl(item.coverUrl)}"` : '';
-    const calBtn = item.releaseDate ? `<button type="button" class="btn radar-cal-btn${watched ? ' on' : ''}" data-rad-cal="${item.igdbId}" title="${watched ? 'Remove release from Calendar' : 'Add release date to Calendar'}">${watched ? '📅✓' : '📅'}</button>` : '';
-    const actions = existing
-      ? `<button type="button" class="radar-tracked" data-rad-open="${esc(existing.id)}">ON BOARD (${esc(existing.stage.toUpperCase())})</button>${calBtn}`
-      : `<button type="button" class="btn" data-rad-add="${item.igdbId}" data-rad-stage="Backlogged">+ Backlog</button><button type="button" class="btn primary" data-rad-add="${item.igdbId}" data-rad-stage="Planned">+ Planned</button>${calBtn}`;
+    const shareInfo = radarShareInfo(item);
+    const mainRow = existing
+      ? `<div class="radar-act-row single"><button type="button" class="radar-tracked" data-rad-open="${esc(existing.id)}">ON BOARD (${esc(existing.stage.toUpperCase())})</button></div>`
+      : `<div class="radar-act-row"><button type="button" class="btn" data-rad-add="${item.igdbId}" data-rad-stage="Backlogged">+ Backlog</button><button type="button" class="btn primary" data-rad-add="${item.igdbId}" data-rad-stage="Planned">+ Planned</button></div>`;
+    const calBtn = item.releaseDate
+      ? `<button type="button" class="btn radar-cal-btn${watched ? ' on' : ''}" data-rad-cal="${item.igdbId}" title="${watched ? 'Remove release from Calendar' : 'Add release date to Calendar'}">${watched ? '✓ Tracked' : '📅 Calendar'}</button>`
+      : '';
+    const shareBtn = `<button type="button" class="btn radar-share-btn" data-rad-share="${item.igdbId}" title="Copy ${esc(shareInfo.source)} link for Discord">🔗 Share</button>`;
+    const utilRow = `<div class="radar-act-row radar-act-util${calBtn ? '' : ' single'}">${calBtn}${shareBtn}</div>`;
+    const actions = mainRow + utilRow;
     return `<article class="radar-card">
       <button type="button" class="radar-art-btn" data-rad-peek="${item.igdbId}" title="Click for details">
         <div class="radar-art${safeUrl(item.coverUrl) ? '' : ' none'}" ${artStyle}>
@@ -3431,10 +3456,10 @@ function renderRadar() {
     bodyHtml = `<div class="radar-grid sz-${radarState.size}">${rawList.map(renderCard).join('')}</div>`;
   }
 
-  root.innerHTML = `<div class="radar-page">
+  root.innerHTML = `<div class="radar-page" data-plat="${esc(platRule.id)}">
     <div class="radar-head">
       <div class="radar-head-left">
-        <h2>Game Radar</h2>
+        <h2>Game Radar${platRule.short ? `<span class="radar-plat-tag">${esc(platRule.short)}</span>` : ''}</h2>
         <div class="seg" role="tablist">
           <button type="button" class="${radarState.tab === 'upcoming' ? 'on' : ''}" data-rad-tab="upcoming">UPCOMING HYPE</button>
           <button type="button" class="${radarState.tab === 'trending' ? 'on' : ''}" data-rad-tab="trending">TRENDING RECENT</button>
@@ -3460,8 +3485,8 @@ function renderRadar() {
       </div>
     </div>
     <div class="radar-filters">
-      ${RADAR_PLAT_FILTERS.map((f) => `<button type="button" class="qpill${radarState.plat === f.id ? ' on' : ''}" data-rad-plat="${f.id}">${esc(f.label)}</button>`).join('')}
-      <span class="muted small" style="margin-left:auto">Click any poster to peek · 📅 tracks release on Calendar</span>
+      ${RADAR_PLAT_FILTERS.map((f) => `<button type="button" class="qpill radar-plat-pill${radarState.plat === f.id ? ' on' : ''}" style="--pf-c:${f.color}" data-rad-plat="${f.id}"><span class="radar-plat-dot"></span>${esc(f.label)}</button>`).join('')}
+      <span class="muted small" style="margin-left:auto">Click poster to peek · 📅 Calendar · 🔗 Share to Discord</span>
     </div>
     ${bodyHtml}
   </div>`;
@@ -3507,6 +3532,9 @@ function renderRadar() {
   });
   root.querySelectorAll('[data-rad-cal]').forEach((b) => {
     b.onclick = () => { const it = byIgdbId.get(+b.dataset.radCal); if (it) toggleReleaseWatch(it); };
+  });
+  root.querySelectorAll('[data-rad-share]').forEach((b) => {
+    b.onclick = () => { const it = byIgdbId.get(+b.dataset.radShare); if (it) shareRadarGame(it); };
   });
   root.querySelectorAll('[data-rad-peek]').forEach((b) => {
     b.onclick = () => { const it = byIgdbId.get(+b.dataset.radPeek); if (it) openRadarPeek(it); };

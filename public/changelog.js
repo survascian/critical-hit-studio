@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.7.1',
+      title: 'Radar Platform Themes, Fixed Action Buttons & Steam/Discord Share',
+      items: [
+        'Added thematic platform styling on Game Radar: switching between PC (Steam Cyan), PlayStation (Sony Blue), Xbox (Xbox Green), Switch (Nintendo Red), and All Platforms dynamically accents the page glow, headers, active pills, and card hover borders.',
+        'Rebuilt the Radar card button footer into a fixed-grid two-row layout so toggling 📅 Calendar / ✓ Tracked never shifts or misaligns neighboring buttons at any poster size.',
+        'Added a 🔗 Share button on every Radar card and Quick Peek modal that copies a Discord-ready link — preferring the official Steam Store page when available (via IGDB websites), with automatic fallback to Official Site or IGDB.'
+      ]
+    },
+    {
       version: '2.7.0',
       title: 'All-in-One Packaging Hub (Thumbnails, Descriptions & Templates)',
       items: [

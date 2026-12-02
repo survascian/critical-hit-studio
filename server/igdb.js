@@ -148,11 +148,20 @@ class IgdbClient {
   async radar(days = 120) {
     const winDays = [30, 120, 365].includes(Number(days)) ? Number(days) : 120;
     const now = Math.floor(Date.now() / 1000);
-    const fields = 'name,slug,summary,first_release_date,cover.image_id,involved_companies.developer,involved_companies.company.name,platforms.name,genres.name,hypes,total_rating';
+    const fields = 'name,slug,summary,first_release_date,cover.image_id,involved_companies.developer,involved_companies.company.name,platforms.name,genres.name,hypes,total_rating,websites.category,websites.url';
+    const pickUrl = (sites, fn) => {
+      const hit = (Array.isArray(sites) ? sites : []).find((w) => w && typeof w.url === 'string' && /^https?:\/\//i.test(w.url) && fn(w));
+      return hit ? hit.url : null;
+    };
     const mapRow = (g) => {
       const n = normalizeGame(g);
+      const sites = g.websites || [];
+      const steamUrl = pickUrl(sites, (w) => w.category === 13 || /store\.steampowered\.com/i.test(w.url));
+      const officialUrl = pickUrl(sites, (w) => w.category === 1);
+      const igdbUrl = n.slug ? `https://www.igdb.com/games/${n.slug}` : null;
       return {
         igdbId: n.igdbId,
+        slug: n.slug,
         name: n.name,
         summary: n.summary,
         releaseDate: n.releaseDate,
@@ -161,6 +170,9 @@ class IgdbClient {
         platforms: n.platforms,
         hypes: n.hypes,
         rating: n.rating,
+        steamUrl,
+        officialUrl,
+        igdbUrl,
         coverUrl: n.coverId ? imageUrl(n.coverId, 't_cover_big') : null
       };
     };

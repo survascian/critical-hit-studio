@@ -467,15 +467,20 @@
             </section>
             <section class="set-sec">
               <h4>Discord Rich Presence</h4>
-              <p class="muted small">Show what you're working on in Critical Hit Studio on your Discord profile. Create a free app at <b>discord.com/developers/applications</b> and paste its <b>Application ID</b> below (optional Rich Presence artwork key: <code>chs_logo</code>).</p>
+              <p class="muted small">Works out of the box — shows what you're working on in Critical Hit Studio on your Discord profile, with the game's poster and the CHS badge in the bottom-right when editing a specific game.</p>
               <label class="inline-check"><input type="checkbox" id="setDiscordOn"> Enable Discord Rich Presence</label>
-              <label class="inline-check"><input type="checkbox" id="setDiscordShowGame" checked> Show active game title <small class="muted">(turn off to hide unannounced video titles)</small></label>
+              <label class="inline-check"><input type="checkbox" id="setDiscordShowGame" checked> Show active game title &amp; poster <small class="muted">(turn off for spoiler-free generic status)</small></label>
               <div class="row">
-                <input id="setDiscordId" class="field grow" autocomplete="off" spellcheck="false" placeholder="Discord Application ID (e.g. 1234567890123456789)">
-                <button id="discordSave" class="btn primary" type="button">SAVE</button>
-                <button id="discordTest" class="btn" type="button">STATUS</button>
+                <button id="discordTest" class="btn" type="button">Check Status</button>
+                <span class="muted small" id="discordRpcMsg"></span>
               </div>
-              <p class="muted small" id="discordRpcMsg"></p>
+              <details class="manual" style="margin-top:6px">
+                <summary>Advanced: Custom Discord Application ID (optional)</summary>
+                <div class="row" style="margin-top:8px">
+                  <input id="setDiscordId" class="field grow" autocomplete="off" spellcheck="false" placeholder="Leave blank to use built-in Critical Hit Studio app">
+                  <button id="discordSave" class="btn primary" type="button">SAVE</button>
+                </div>
+              </details>
             </section>
           </div>
 

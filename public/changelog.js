@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.8.6',
+      title: 'One-Click Discord Rich Presence & Dynamic Game Poster Artwork',
+      items: [
+        'Baked in the official Critical Hit Studio Discord Application ID so Discord Rich Presence works out of the box with a single toggle (zero setup required).',
+        'When editing or packaging a specific game, Discord Rich Presence now displays that game\'s poster as the main image with the Critical Hit Studio logo badge in the bottom-right corner — automatically reverting to the full CHS logo when browsing other views or in spoiler-free mode.'
+      ]
+    },
+    {
       version: '2.8.5',
       title: 'Discord Rich Presence & Formatted Share Messages',
       items: [

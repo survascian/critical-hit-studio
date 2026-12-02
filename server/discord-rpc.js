@@ -10,6 +10,7 @@ const OP_FRAME = 1;
 const OP_CLOSE = 2;
 const OP_PING = 3;
 const OP_PONG = 4;
+const DEFAULT_DISCORD_CLIENT_ID = '1577812872191287379';
 
 function ipcPath(i) {
   if (process.platform === 'win32') return `\\\\?\\pipe\\discord-ipc-${i}`;
@@ -41,7 +42,7 @@ class DiscordRpc {
   }
 
   configure({ enabled, clientId, showGame }) {
-    const nextId = String(clientId || '').trim();
+    const nextId = String(clientId || '').trim() || DEFAULT_DISCORD_CLIENT_ID;
     const nextOn = !!enabled && /^\d{15,25}$/.test(nextId);
     const idChanged = nextId !== this.clientId;
     this.clientId = nextId;
@@ -49,7 +50,7 @@ class DiscordRpc {
 
     if (!nextOn) {
       this.enabled = false;
-      this.lastError = enabled && !nextId ? 'Enter a Discord Application Client ID.' : (enabled && !/^\d{15,25}$/.test(nextId) ? 'Client ID should be a numeric Application ID.' : '');
+      this.lastError = enabled && !/^\d{15,25}$/.test(nextId) ? 'Custom Client ID should be a numeric Application ID.' : '';
       this.disconnect();
       return;
     }
@@ -60,11 +61,13 @@ class DiscordRpc {
     else if (this.connected) this.sendActivity();
   }
 
-  setPresence({ details, state, gameName }) {
+  setPresence({ details, state, gameName, largeImage }) {
+    const img = typeof largeImage === 'string' && /^https:\/\//i.test(largeImage.trim()) && largeImage.trim().length <= 256 ? largeImage.trim() : '';
     this.lastActivity = {
       details: String(details || 'Working in Critical Hit Studio').slice(0, 120),
       state: String(state || 'Critical Hit Studio').slice(0, 120),
-      gameName: gameName ? String(gameName).slice(0, 80) : ''
+      gameName: gameName ? String(gameName).slice(0, 80) : '',
+      largeImage: img
     };
     if (!this.enabled) return;
     if (this.connected) this.sendActivity();
@@ -166,6 +169,18 @@ class DiscordRpc {
     const act = this.lastActivity || {};
     const details = this.showGame ? (act.details || 'Working in Critical Hit Studio') : 'Working in Critical Hit Studio';
     const state = this.showGame ? (act.state || 'Critical Hit Studio') : 'Planning upcoming videos';
+    const hasGameArt = this.showGame && !!act.largeImage;
+    const assets = hasGameArt
+      ? {
+          large_image: act.largeImage,
+          large_text: act.gameName || 'Critical Hit Studio',
+          small_image: 'chs_logo',
+          small_text: 'Critical Hit Studio'
+        }
+      : {
+          large_image: 'chs_logo',
+          large_text: 'Critical Hit Studio'
+        };
     const payload = {
       cmd: 'SET_ACTIVITY',
       args: {
@@ -174,10 +189,7 @@ class DiscordRpc {
           details,
           state,
           timestamps: { start: this.startTs },
-          assets: {
-            large_image: 'chs_logo',
-            large_text: 'Critical Hit Studio'
-          }
+          assets
         }
       },
       nonce: crypto.randomUUID()
@@ -203,4 +215,4 @@ class DiscordRpc {
   }
 }
 
-module.exports = { DiscordRpc };
+module.exports = { DiscordRpc, DEFAULT_DISCORD_CLIENT_ID };

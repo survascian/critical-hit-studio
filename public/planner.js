@@ -3067,6 +3067,7 @@ function renderThumbnailPage() {
       toast('Standalone thumbnail removed');
     };
   }
+  syncDiscordPresence();
 }
 
 // ------------------------------------------------------------------ Full-Screen Home / Landing Page
@@ -3268,20 +3269,34 @@ function shareRadarGame(item) {
 
 // ---- Discord Rich Presence sync ----
 let lastRpcKey = '';
+function gameRemoteCoverOf(g) {
+  if (!g) return '';
+  if (g.coverRemote && /^https:\/\//i.test(g.coverRemote)) return g.coverRemote;
+  if (g.coverId) return `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.coverId}.jpg`;
+  if (g.cover && /^https:\/\//i.test(g.cover)) return g.cover;
+  return '';
+}
 function syncDiscordPresence() {
   if (!appSettings || !appSettings.discordRpcEnabled) return;
   let details = 'Working in Critical Hit Studio';
   let stateText = 'Planning upcoming videos';
   let gameName = '';
+  let largeImage = '';
   const openG = openId ? findGame(openId) : null;
   if (openG) {
     gameName = openG.name || '';
+    largeImage = gameRemoteCoverOf(openG);
     details = `${openG.stage || 'Working'}: ${gameName}`;
     stateText = 'Production Board';
   } else if (view === 'thumbnail') {
     const pg = tcState.selectedGameId ? findGame(tcState.selectedGameId) : null;
-    gameName = pg ? pg.name : '';
-    details = pg ? `Packaging: ${pg.name}` : 'Packaging Videos';
+    if (pg && tcState.pkgTab !== 'templates') {
+      gameName = pg.name || '';
+      largeImage = gameRemoteCoverOf(pg);
+      details = `Packaging: ${pg.name}`;
+    } else {
+      details = 'Packaging Videos';
+    }
     stateText = tcState.pkgTab === 'desc' ? 'Writing YouTube Description' : (tcState.pkgTab === 'templates' ? 'Editing Description Templates' : 'Checking Thumbnails');
   } else if (view === 'radar') {
     details = 'Scanning Game Radar';
@@ -3302,13 +3317,13 @@ function syncDiscordPresence() {
     details = 'Managing Production Board';
     stateText = `${state.games.length} games tracked`;
   }
-  const key = `${details}|${stateText}`;
+  const key = `${details}|${stateText}|${largeImage}`;
   if (key === lastRpcKey) return;
   lastRpcKey = key;
   fetch('/api/discord/presence', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ details, state: stateText, gameName })
+    body: JSON.stringify({ details, state: stateText, gameName, largeImage })
   }).catch(() => {});
 }
 async function refreshDiscordStatus() {

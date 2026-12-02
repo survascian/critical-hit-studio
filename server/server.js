@@ -345,7 +345,7 @@ function startServer(opts) {
       }
       if (p === '/api/discord/presence' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8'));
-        discordRpc.setPresence({ details: b.details, state: b.state, gameName: b.gameName });
+        discordRpc.setPresence({ details: b.details, state: b.state, gameName: b.gameName, largeImage: b.largeImage });
         return sendJson(res, 200, discordRpc.status());
       }
 

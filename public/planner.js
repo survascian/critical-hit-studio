@@ -3721,6 +3721,15 @@ function renderRadar() {
   };
   const byHype = (a, b) => (b.hypes || 0) - (a.hypes || 0);
 
+  const RAD_ICONS = {
+    backlog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/></svg>',
+    planned: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+    watch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    calOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><polyline points="9 15 11.5 17.5 16 12.5"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>'
+  };
+
   const renderCard = (item) => {
     const k = radarItemKey(item);
     const existing = state.games.find((g) => (item.igdbId && g.igdbId === item.igdbId) || (g.name && item.name && g.name.toLowerCase() === item.name.toLowerCase()));
@@ -3735,17 +3744,14 @@ function renderRadar() {
     const artUrls = [item.coverUrl, item.fallbackCover].filter((u) => u && safeUrl(u)).map((u) => cssUrl(u)).join(', ');
     const artStyle = artUrls ? `style="background-image:${artUrls}"` : '';
     const shareInfo = radarShareInfo(item);
-    const mainRow = existing
-      ? `<div class="radar-act-row single"><button type="button" class="radar-tracked" data-rad-open="${esc(existing.id)}">ON BOARD (${esc(existing.stage.toUpperCase())})</button></div>`
-      : `<div class="radar-act-row"><button type="button" class="btn" data-rad-add="${esc(k)}" data-rad-stage="Backlogged">+ Backlog</button><button type="button" class="btn primary" data-rad-add="${esc(k)}" data-rad-stage="Planned">+ Planned</button></div>`;
-    const watchBtn = `<button type="button" class="btn radar-watch-btn${onWatch ? ' on' : ''}" data-rad-watch="${esc(k)}" title="${onWatch ? 'Remove from Radar Watchlist' : 'Save game profile to Radar Watchlist'}">${onWatch ? '👁 Saved' : '👁 Watch'}</button>`;
+    const watchBtn = `<button type="button" class="radar-ico-btn radar-watch-btn${onWatch ? ' on' : ''}" data-rad-watch="${esc(k)}" title="${onWatch ? 'Remove from Radar Watchlist' : 'Save to Radar Watchlist'}" aria-label="Watchlist">${RAD_ICONS.watch}</button>`;
     const calBtn = item.releaseDate && item.igdbId
-      ? `<button type="button" class="btn radar-cal-btn${watchedCal ? ' on' : ''}" data-rad-cal="${esc(k)}" title="${watchedCal ? 'Remove release from Calendar' : 'Add release date to Calendar'}">${watchedCal ? '✓ Cal' : '📅 Cal'}</button>`
+      ? `<button type="button" class="radar-ico-btn radar-cal-btn${watchedCal ? ' on' : ''}" data-rad-cal="${esc(k)}" title="${watchedCal ? 'Remove release from Calendar' : 'Add release date to Calendar'}" aria-label="Calendar">${watchedCal ? RAD_ICONS.calOn : RAD_ICONS.cal}</button>`
       : '';
-    const shareBtn = `<button type="button" class="btn radar-share-btn" data-rad-share="${esc(k)}" title="Copy ${esc(shareInfo.source)} share message for Discord">🔗 Share</button>`;
-    const utilBtns = [watchBtn, calBtn, shareBtn].filter(Boolean);
-    const utilRow = `<div class="radar-act-row radar-act-util${utilBtns.length === 3 ? ' tri' : ''}">${utilBtns.join('')}</div>`;
-    const actions = mainRow + utilRow;
+    const shareBtn = `<button type="button" class="radar-ico-btn radar-share-btn" data-rad-share="${esc(k)}" title="Copy ${esc(shareInfo.source)} share message for Discord" aria-label="Share">${RAD_ICONS.share}</button>`;
+    const actions = existing
+      ? `<div class="radar-act-row single"><button type="button" class="radar-tracked" data-rad-open="${esc(existing.id)}" title="Open on Board (${esc(existing.stage)})">✓ ${esc(existing.stage.toUpperCase())}</button></div><div class="radar-act-row">${watchBtn}${calBtn}${shareBtn}</div>`
+      : `<div class="radar-act-row"><button type="button" class="radar-ico-btn" data-rad-add="${esc(k)}" data-rad-stage="Backlogged" title="Add to Backlogged" aria-label="Add to Backlogged">${RAD_ICONS.backlog}</button><button type="button" class="radar-ico-btn primary" data-rad-add="${esc(k)}" data-rad-stage="Planned" title="Add to Planned" aria-label="Add to Planned">${RAD_ICONS.planned}</button>${watchBtn}${calBtn}${shareBtn}</div>`;
     return `<article class="radar-card">
       <button type="button" class="radar-art-btn" data-rad-peek="${esc(k)}" title="Click for details">
         <div class="radar-art${artUrls ? '' : ' none'}" ${artStyle}>

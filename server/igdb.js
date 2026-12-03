@@ -66,6 +66,7 @@ class IgdbClient {
   }
 
   reset() { this.token = null; this.tokenExp = 0; this.tokenFor = ''; }
+  configured() { const c = this.getCreds ? this.getCreds() : null; return !!(c && c.clientId && c.clientSecret); }
 
   async getToken(force) {
     const { clientId, clientSecret } = this.getCreds();

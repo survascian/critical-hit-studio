@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.9.1',
+      title: 'Fix Discover & TBA Error + Clean Icon-Only Radar Card Buttons',
+      items: [
+        'Fixed "igdbClient.configured is not a function" error that prevented the Discover & TBA tab from loading.',
+        'Replaced cluttered text buttons on Radar cards with a sleek single-row SVG icon bar (Backlog, Planned, Watchlist, Calendar, Share) with hover tooltips and zero text wrapping.'
+      ]
+    },
+    {
       version: '2.9.0',
       title: 'Multi-Source Auto-Discovery Radar (Just Announced, Steam & IGDB TBA) + Watchlist',
       items: [

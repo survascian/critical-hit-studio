@@ -184,6 +184,37 @@ class IgdbClient {
     return { days: winDays, upcoming: (upRows || []).map(mapRow), trending: (trRows || []).map(mapRow), fetchedAt: Date.now() };
   }
 
+  // Undated / TBA high-hype & newly announced games on IGDB (catches console exclusives & early reveals)
+  async radarTba() {
+    const fields = 'name,slug,summary,first_release_date,cover.image_id,involved_companies.developer,involved_companies.company.name,platforms.name,genres.name,hypes,total_rating,websites.category,websites.url';
+    const pickUrl = (sites, fn) => {
+      const hit = (Array.isArray(sites) ? sites : []).find((w) => w && typeof w.url === 'string' && /^https?:\/\//i.test(w.url) && fn(w));
+      return hit ? hit.url : null;
+    };
+    const rows = await this.query('games',
+      `fields ${fields}; where first_release_date = null & hypes != null & hypes >= 3 & version_parent = null; sort hypes desc; limit 24;`);
+    return (rows || []).map((g) => {
+      const n = normalizeGame(g);
+      const sites = g.websites || [];
+      return {
+        igdbId: n.igdbId,
+        slug: n.slug,
+        name: n.name,
+        summary: n.summary,
+        releaseDate: null,
+        developers: n.developers,
+        genres: n.genres,
+        platforms: n.platforms,
+        hypes: n.hypes,
+        rating: n.rating,
+        steamUrl: pickUrl(sites, (w) => w.category === 13 || /store\.steampowered\.com/i.test(w.url)),
+        officialUrl: pickUrl(sites, (w) => w.category === 1),
+        igdbUrl: n.slug ? `https://www.igdb.com/games/${n.slug}` : null,
+        coverUrl: n.coverId ? imageUrl(n.coverId, 't_cover_big') : null
+      };
+    });
+  }
+
   // Step-by-step diagnostic so a failure points at the exact piece that is wrong
   async test() {
     const steps = [];

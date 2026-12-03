@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.9.0',
+      title: 'Multi-Source Auto-Discovery Radar (Just Announced, Steam & IGDB TBA) + Watchlist',
+      items: [
+        'Added a new ✨ DISCOVER & TBA tab on Game Radar that automatically builds real game cards (never raw articles) from 3 sources — zero extra API keys: live game announcements parsed & resolved via Steam/IGDB (JUST ANNOUNCED), Steam Storefront Coming Soon & New Releases (STEAM UPCOMING), and undated high-hype IGDB reveals (IGDB TBA).',
+        'Added a dedicated 👁 WATCHLIST tab inside Radar so you can save TBA and unreleased game profiles with one click (👁 Watch) without cluttering your Board Backlog, plus a ↻ Check Dates button that automatically queries Steam and IGDB for newly announced release dates.',
+        'Board actions (+ Backlog / + Planned), Quick Peek, and Discord Share now work seamlessly on both IGDB and non-IGDB (Steam / newly announced) game cards.'
+      ]
+    },
+    {
       version: '2.8.8',
       title: 'Fix Simple Mode Card Layout',
       items: [

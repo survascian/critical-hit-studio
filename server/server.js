@@ -10,6 +10,7 @@ const { fetchVideo, fetchChannel, fetchChannelVideos, videoIdFrom, parseChannelI
 const sgdb = require('./sgdb');
 const updater = require('./updater');
 const { DiscordRpc } = require('./discord-rpc');
+const discover = require('./discover');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -51,6 +52,7 @@ function startServer(opts) {
   }
 
   const radarCache = new Map();
+  let discoverCache = null;
   const steamNewsCache = new Map();
   const sgdbIconCache = new Map();
   const discordRpc = new DiscordRpc();
@@ -436,6 +438,22 @@ function startServer(opts) {
         ]);
         if (g.coverId && !cover) d.warnings.push('Cover image could not be downloaded.');
         return sendJson(res, 200, { game: { ...g, cover, banner }, ttb: d.ttb, warnings: d.warnings });
+      }
+
+      // ----- Multi-Source Auto-Discovery & Watchlist Date Refresh -----
+      if (p === '/api/radar/discover' && req.method === 'GET') {
+        const force = url.searchParams.get('force') === '1';
+        if (!force && discoverCache && (Date.now() - discoverCache.fetchedAt) < 20 * 60 * 1000) {
+          return sendJson(res, 200, discoverCache);
+        }
+        const data = await discover.discoverGames(igdb);
+        discoverCache = data;
+        return sendJson(res, 200, data);
+      }
+      if (p === '/api/radar/refresh-watchlist' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 512 * 1024)).toString('utf8'));
+        const updated = await discover.refreshWatchlistItems(b.items, igdb);
+        return sendJson(res, 200, { updated });
       }
 
       // ----- Steam Public Store Search & Official Announcements Feed (no API key needed) -----

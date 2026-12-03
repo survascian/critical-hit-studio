@@ -38,7 +38,7 @@ const safeUrl = (u) => (/^(\/media\/|https?:\/\/)/.test(u || '') ? u : '');
 // single quotes: the result is placed inside double-quoted style="" attributes
 const cssUrl = (u) => (safeUrl(u) ? `url('${safeUrl(u).replace(/['"<>\s]/g, (c) => encodeURIComponent(c))}')` : 'none');
 
-let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [], radarEvents: [], steamWatches: [], ytDescTemplate: '', ytDescTemplates: null, ytCreditPresets: null };
+let state = { version: 1, games: [], templates: null, display: null, cadence: null, journal: [], formats: null, ownerships: null, standaloneThumbs: [], releaseWatches: [], radarEvents: [], steamWatches: [], radarWatchlist: [], ytDescTemplate: '', ytDescTemplates: null, ytCreditPresets: null };
 const PL = CHL_PLAN;   // formats, scratchpad, recap, stuck/forecast, upload buffer (plan.js)
 let appSettings = { igdbConfigured: false, igdbClientId: '', igdbHasSecret: false, youtubeHasKey: false, theme: 'default', accentColor: '#e60000', showHitList: true, useScores: false, startPage: 'home' };
 const DEFAULT_OWNERSHIPS = [{ id: 'owned', label: 'Owned', color: '#2ECC71' }, { id: 'shanks', label: 'Shanks', color: '#FB923C' }];
@@ -2385,7 +2385,7 @@ document.addEventListener('keydown', (e) => {
   try {
     const doc = await api('/api/planner');
     let migrated = false;
-    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], radarEvents: Array.isArray(doc.radarEvents) ? doc.radarEvents : [], steamWatches: Array.isArray(doc.steamWatches) ? doc.steamWatches : [], ytDescTemplate: typeof doc.ytDescTemplate === 'string' ? doc.ytDescTemplate : '', ytDescTemplates: Array.isArray(doc.ytDescTemplates) ? doc.ytDescTemplates : null, ytCreditPresets: Array.isArray(doc.ytCreditPresets) ? doc.ytCreditPresets : null, games: (doc.games || []).map((g) => {
+    state = { version: 1, templates: doc.templates || null, display: doc.display || null, cadence: doc.cadence || null, journal: (Array.isArray(doc.journal) ? doc.journal : []).map(PL.normJournal), formats: doc.formats || null, ownerships: doc.ownerships || null, standaloneThumbs: Array.isArray(doc.standaloneThumbs) ? doc.standaloneThumbs : [], releaseWatches: Array.isArray(doc.releaseWatches) ? doc.releaseWatches : [], radarEvents: Array.isArray(doc.radarEvents) ? doc.radarEvents : [], steamWatches: Array.isArray(doc.steamWatches) ? doc.steamWatches : [], radarWatchlist: Array.isArray(doc.radarWatchlist) ? doc.radarWatchlist : [], ytDescTemplate: typeof doc.ytDescTemplate === 'string' ? doc.ytDescTemplate : '', ytDescTemplates: Array.isArray(doc.ytDescTemplates) ? doc.ytDescTemplates : null, ytCreditPresets: Array.isArray(doc.ytCreditPresets) ? doc.ytCreditPresets : null, games: (doc.games || []).map((g) => {
       const game = Object.assign({ stage: 'Backlogged', developers: [], genres: [], platforms: [], publishers: [], hype: 0, hoursPlayed: 0 }, g);
       // "Played on" used to be free text; it is now one of the platform ids. Convert old values once.
       if (game.playedOn && !P.byId(game.playedOn)) {
@@ -3404,9 +3404,11 @@ function toggleReleaseWatch(item) {
 function openRadarPeek(item) {
   const box = $('radarPeekBody');
   if (!box || !item) return;
-  const existing = state.games.find((g) => g.igdbId && g.igdbId === item.igdbId);
-  const watched = isReleaseWatched(item.igdbId);
-  const artStyle = safeUrl(item.coverUrl) ? `style="background-image:${cssUrl(item.coverUrl)}"` : '';
+  const existing = state.games.find((g) => (item.igdbId && g.igdbId === item.igdbId) || (g.name && item.name && g.name.toLowerCase() === item.name.toLowerCase()));
+  const watched = item.igdbId ? isReleaseWatched(item.igdbId) : false;
+  const onWatch = isOnRadarWatchlist(item);
+  const artUrls = [item.coverUrl, item.fallbackCover].filter((u) => u && safeUrl(u)).map((u) => cssUrl(u)).join(', ');
+  const artStyle = artUrls ? `style="background-image:${artUrls}"` : '';
   const dLbl = item.releaseDate ? `${item.releaseDate} (${radarDateLabel(item.releaseDate)})` : 'TBA';
   const chips = [
     ...(item.genres || []).slice(0, 3).map((x) => `<span class="chip">${esc(x)}</span>`),
@@ -3419,26 +3421,29 @@ function openRadarPeek(item) {
       <div class="radar-peek-info">
         <div class="chips">
           <span class="chip up">Release: ${esc(dLbl)}</span>
+          ${item.sourceTag ? `<span class="chip">${esc(item.sourceTag)}</span>` : ''}
           ${item.hypes ? `<span class="chip hype">🔥 ${item.hypes} hype</span>` : ''}
           ${item.rating ? `<span class="chip">${item.rating}% IGDB</span>` : ''}
         </div>
         ${(item.developers && item.developers.length) ? `<div class="muted small">Studio: <b>${esc(item.developers.join(', '))}</b></div>` : ''}
         ${chips ? `<div class="chips">${chips}</div>` : ''}
-        <p class="radar-peek-sum">${esc(item.summary || 'No summary provided by IGDB yet.')}</p>
+        <p class="radar-peek-sum">${esc(item.summary || 'No summary available yet.')}</p>
         <div class="row" style="margin-top:auto">
           ${existing
             ? `<button type="button" class="btn primary" id="peekOpenBoard">Open on Board (${esc(existing.stage)})</button>`
             : `<button type="button" class="btn" id="peekAddBacklog">+ Backlogged</button><button type="button" class="btn primary" id="peekAddPlanned">+ Planned</button>`}
-          ${item.releaseDate ? `<button type="button" class="btn${watched ? ' primary' : ''}" id="peekCalBtn">${watched ? '✓ On Calendar' : '📅 Calendar'}</button>` : ''}
-          <button type="button" class="btn" id="peekShareBtn" title="Copy link for Discord">🔗 Share (${esc(radarShareInfo(item).source)})</button>
+          <button type="button" class="btn${onWatch ? ' primary' : ''}" id="peekWatchBtn">${onWatch ? '👁 Watchlisted ✓' : '👁 Watchlist'}</button>
+          ${item.releaseDate && item.igdbId ? `<button type="button" class="btn${watched ? ' primary' : ''}" id="peekCalBtn">${watched ? '✓ On Calendar' : '📅 Calendar'}</button>` : ''}
+          <button type="button" class="btn" id="peekShareBtn" title="Copy formatted message for Discord">🔗 Share (${esc(radarShareInfo(item).source)})</button>
           ${item.steamUrl && safeUrl(item.steamUrl) ? `<a class="btn" href="${esc(safeUrl(item.steamUrl))}" target="_blank" rel="noopener">Steam ↗</a>` : ''}
         </div>
       </div>
     </div>`;
   box.querySelector('[data-close]').onclick = () => closeModal('radarPeekModal');
   if ($('peekOpenBoard')) $('peekOpenBoard').onclick = () => { closeModal('radarPeekModal'); openDetail(existing.id); };
-  if ($('peekAddBacklog')) $('peekAddBacklog').onclick = async (e) => { await addFromRadar(item.igdbId, 'Backlogged', e.currentTarget); closeModal('radarPeekModal'); };
-  if ($('peekAddPlanned')) $('peekAddPlanned').onclick = async (e) => { await addFromRadar(item.igdbId, 'Planned', e.currentTarget); closeModal('radarPeekModal'); };
+  if ($('peekAddBacklog')) $('peekAddBacklog').onclick = async (e) => { await addCardFromRadar(item, 'Backlogged', e.currentTarget); closeModal('radarPeekModal'); };
+  if ($('peekAddPlanned')) $('peekAddPlanned').onclick = async (e) => { await addCardFromRadar(item, 'Planned', e.currentTarget); closeModal('radarPeekModal'); };
+  if ($('peekWatchBtn')) $('peekWatchBtn').onclick = () => { toggleRadarWatchlist(item); openRadarPeek(item); };
   if ($('peekCalBtn')) $('peekCalBtn').onclick = () => { toggleReleaseWatch(item); openRadarPeek(item); };
   if ($('peekShareBtn')) $('peekShareBtn').onclick = () => shareRadarGame(item);
   openModal('radarPeekModal');
@@ -3457,6 +3462,142 @@ async function loadRadar(force) {
   }
   radarState.loading = false;
   if (view === 'radar') renderRadar();
+}
+
+function radarItemKey(item) {
+  if (!item) return '';
+  if (item.uid) return String(item.uid);
+  if (item.igdbId) return 'igdb:' + item.igdbId;
+  if (item.appId) return 'steam:' + item.appId;
+  return 'name:' + String(item.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function isOnRadarWatchlist(item) {
+  const k = radarItemKey(item);
+  if (!k) return false;
+  return (Array.isArray(state.radarWatchlist) ? state.radarWatchlist : []).some((w) => radarItemKey(w) === k || (w.name && item.name && w.name.toLowerCase() === item.name.toLowerCase()));
+}
+function toggleRadarWatchlist(item) {
+  if (!item || !item.name) return;
+  state.radarWatchlist = Array.isArray(state.radarWatchlist) ? state.radarWatchlist : [];
+  const k = radarItemKey(item);
+  const idx = state.radarWatchlist.findIndex((w) => radarItemKey(w) === k || (w.name && w.name.toLowerCase() === item.name.toLowerCase()));
+  if (idx >= 0) {
+    state.radarWatchlist.splice(idx, 1);
+    save(true);
+    toast(`Removed "${item.name}" from Watchlist`);
+  } else {
+    state.radarWatchlist.unshift({
+      uid: k,
+      igdbId: item.igdbId || null,
+      appId: item.appId || null,
+      slug: item.slug || null,
+      name: item.name,
+      source: item.source || 'igdb',
+      sourceTag: item.sourceTag || '',
+      releaseDate: item.releaseDate || null,
+      developers: Array.isArray(item.developers) ? item.developers.slice(0, 2) : [],
+      genres: Array.isArray(item.genres) ? item.genres.slice(0, 3) : [],
+      platforms: Array.isArray(item.platforms) ? item.platforms.slice(0, 5) : [],
+      hypes: item.hypes || null,
+      rating: item.rating || null,
+      summary: item.summary || '',
+      steamUrl: item.steamUrl || null,
+      officialUrl: item.officialUrl || null,
+      igdbUrl: item.igdbUrl || null,
+      coverUrl: item.coverUrl || null,
+      fallbackCover: item.fallbackCover || '',
+      savedAt: Date.now()
+    });
+    save(true);
+    toast(`Saved "${item.name}" to Radar Watchlist`, { label: 'View Watchlist', fn: () => { radarState.tab = 'watchlist'; renderRadar(); } });
+  }
+  if (view === 'radar') renderRadar();
+}
+
+const discoverState = { data: null, loading: false, error: '', srcFilter: 'all', refreshingWatch: false };
+async function loadDiscover(force) {
+  if (discoverState.loading) return;
+  discoverState.loading = true;
+  discoverState.error = '';
+  if (view === 'radar' && radarState.tab === 'discover') renderRadar();
+  try {
+    discoverState.data = await api(`/api/radar/discover${force ? '?force=1' : ''}`);
+  } catch (e) {
+    discoverState.error = e.message || 'Could not scan external game sources.';
+  }
+  discoverState.loading = false;
+  if (view === 'radar' && radarState.tab === 'discover') renderRadar();
+}
+async function refreshWatchlistDates() {
+  const list = Array.isArray(state.radarWatchlist) ? state.radarWatchlist : [];
+  if (!list.length || discoverState.refreshingWatch) return;
+  discoverState.refreshingWatch = true;
+  renderRadar();
+  try {
+    const r = await api('/api/radar/refresh-watchlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: list })
+    });
+    let datedCount = 0;
+    (Array.isArray(r.updated) ? r.updated : []).forEach((u) => {
+      const target = state.radarWatchlist.find((w) => radarItemKey(w) === u.uid);
+      if (!target) return;
+      if (!target.releaseDate && u.releaseDate) datedCount++;
+      Object.assign(target, u);
+    });
+    save(true);
+    toast(datedCount ? `Found ${datedCount} newly announced release date${datedCount === 1 ? '' : 's'}!` : 'Watchlist checked — all dates up to date.');
+  } catch (e) {
+    toast(e.message || 'Could not refresh Watchlist dates');
+  }
+  discoverState.refreshingWatch = false;
+  if (view === 'radar') renderRadar();
+}
+
+async function addCardFromRadar(item, stage, btn) {
+  if (!item) return;
+  if (item.igdbId) return addFromRadar(item.igdbId, stage, btn);
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
+  try {
+    // Try enriching via IGDB search once if connected; otherwise create directly from the Steam/Announced profile
+    if (appSettings.igdbConfigured && item.name) {
+      const s = await api('/api/igdb/search?q=' + encodeURIComponent(item.name)).catch(() => null);
+      const nk = String(item.name).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const hit = s && Array.isArray(s.results) ? s.results.find((x) => String(x.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === nk) : null;
+      if (hit && hit.igdbId) {
+        await addFromRadar(hit.igdbId, stage, btn);
+        return;
+      }
+    }
+    const g = {
+      id: uid(),
+      name: item.name || 'Untitled Game',
+      stage,
+      developers: Array.isArray(item.developers) ? item.developers.slice() : [],
+      genres: Array.isArray(item.genres) ? item.genres.slice() : [],
+      platforms: Array.isArray(item.platforms) ? item.platforms.slice() : [],
+      publishers: [],
+      releaseDate: item.releaseDate || '',
+      summary: item.summary || '',
+      cover: item.coverUrl || item.fallbackCover || '',
+      coverRemote: item.coverUrl || item.fallbackCover || '',
+      playedOn: (item.platforms || []).some((p) => /pc|windows/i.test(p)) ? 'pc' : '',
+      hoursPlayed: 0,
+      hype: 0,
+      sentToHitList: false,
+      createdAt: Date.now()
+    };
+    initGame(g);
+    state.games.unshift(g);
+    save(true);
+    toast(`Added "${g.name}" to ${stage}`);
+    if (view === 'radar') renderRadar();
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+    toast(e.message || 'Could not add game');
+  }
 }
 
 async function addFromRadar(igdbId, stage, btn) {
@@ -3524,21 +3665,30 @@ function renderRadar() {
   const root = $('radarView');
   if (!root) return;
   const isUpdatesTab = radarState.tab === 'updates';
-  if (!appSettings.igdbConfigured && !isUpdatesTab) {
+  const isDiscoverTab = radarState.tab === 'discover';
+  const isWatchlistTab = radarState.tab === 'watchlist';
+  const isIgdbOnlyTab = !isUpdatesTab && !isDiscoverTab && !isWatchlistTab;
+  if (!appSettings.igdbConfigured && isIgdbOnlyTab) {
     root.innerHTML = `<div class="radar-page"><div class="radar-empty">
       <h3>IGDB is required for Upcoming &amp; Trending Radar</h3>
-      <p>Connect your free Twitch / IGDB credentials in Settings, or switch to <b>Updates &amp; Events</b> to track major game updates and Steam announcements without IGDB.</p>
+      <p>Connect your free Twitch / IGDB credentials in Settings, or switch to <b>Discover &amp; TBA</b>, <b>Watchlist</b>, or <b>Updates &amp; Events</b> which work without IGDB.</p>
       <div class="row" style="justify-content:center">
         <button type="button" class="btn primary" id="radarSetupBtn">Open IGDB Settings</button>
-        <button type="button" class="btn" id="radarGoUpdatesBtn">⚡ Open Updates &amp; Events</button>
+        <button type="button" class="btn" id="radarGoDiscoverBtn">✨ Open Discover &amp; TBA</button>
+        <button type="button" class="btn" id="radarGoUpdatesBtn">⚡ Updates &amp; Events</button>
       </div>
     </div></div>`;
     $('radarSetupBtn').onclick = () => openSettings('connections');
+    $('radarGoDiscoverBtn').onclick = () => { radarState.tab = 'discover'; renderRadar(); };
     $('radarGoUpdatesBtn').onclick = () => { radarState.tab = 'updates'; renderRadar(); };
     return;
   }
-  if (!isUpdatesTab && (!radarState.data || radarState.loadedDays !== radarState.days) && !radarState.loading && !radarState.error) {
+  if (isIgdbOnlyTab && (!radarState.data || radarState.loadedDays !== radarState.days) && !radarState.loading && !radarState.error) {
     loadRadar(false);
+    return;
+  }
+  if (isDiscoverTab && !discoverState.data && !discoverState.loading && !discoverState.error) {
+    loadDiscover(false);
     return;
   }
   if (isUpdatesTab) {
@@ -3550,9 +3700,17 @@ function renderRadar() {
   }
 
   const platRule = RADAR_PLAT_FILTERS.find((x) => x.id === radarState.plat) || RADAR_PLAT_FILTERS[0];
-  const sourceList = radarState.data ? ((radarState.tab === 'trending' ? radarState.data.trending : radarState.data.upcoming) || []) : [];
+  let sourceList = [];
+  if (isDiscoverTab) {
+    const allDisc = (discoverState.data && discoverState.data.items) || [];
+    sourceList = discoverState.srcFilter === 'all' ? allDisc : allDisc.filter((x) => x.source === discoverState.srcFilter);
+  } else if (isWatchlistTab) {
+    sourceList = Array.isArray(state.radarWatchlist) ? state.radarWatchlist : [];
+  } else {
+    sourceList = radarState.data ? ((radarState.tab === 'trending' ? radarState.data.trending : radarState.data.upcoming) || []) : [];
+  }
   const rawList = sourceList.filter((it) => platRule.match(it.platforms || [])).slice();
-  const byIgdbId = new Map(sourceList.map((it) => [it.igdbId, it]));
+  const byKey = new Map(sourceList.map((it) => [radarItemKey(it), it]));
   const dir = radarState.tab === 'trending' ? -1 : 1;
   const byDate = (a, b) => {
     if (!a.releaseDate && !b.releaseDate) return (b.hypes || 0) - (a.hypes || 0);
@@ -3564,28 +3722,34 @@ function renderRadar() {
   const byHype = (a, b) => (b.hypes || 0) - (a.hypes || 0);
 
   const renderCard = (item) => {
-    const existing = state.games.find((g) => g.igdbId && g.igdbId === item.igdbId);
-    const watched = isReleaseWatched(item.igdbId);
+    const k = radarItemKey(item);
+    const existing = state.games.find((g) => (item.igdbId && g.igdbId === item.igdbId) || (g.name && item.name && g.name.toLowerCase() === item.name.toLowerCase()));
+    const watchedCal = item.igdbId ? isReleaseWatched(item.igdbId) : false;
+    const onWatch = isOnRadarWatchlist(item);
     const dLbl = radarDateLabel(item.releaseDate);
     const isSoon = dLbl === 'TODAY' || dLbl.startsWith('IN ');
-    const hypePill = item.hypes ? `<span class="radar-pill hype">🔥 ${item.hypes}</span>` : (item.rating ? `<span class="radar-pill">${item.rating}%</span>` : '');
-    const dev = (item.developers && item.developers[0]) || (item.genres && item.genres[0]) || '';
+    const srcPill = item.sourceTag ? `<span class="radar-pill src-${esc(item.source || '')}">${esc(item.sourceTag)}</span>` : '';
+    const hypePill = item.hypes ? `<span class="radar-pill hype">🔥 ${item.hypes}</span>` : (srcPill || (item.rating ? `<span class="radar-pill">${item.rating}%</span>` : ''));
+    const dev = (item.developers && item.developers[0]) || (item.genres && item.genres[0]) || (item.source === 'announced' ? 'Newly Announced' : (item.source === 'steam' ? 'Steam Store' : ''));
     const plats = (item.platforms || []).slice(0, 3).join(' · ');
-    const artStyle = safeUrl(item.coverUrl) ? `style="background-image:${cssUrl(item.coverUrl)}"` : '';
+    const artUrls = [item.coverUrl, item.fallbackCover].filter((u) => u && safeUrl(u)).map((u) => cssUrl(u)).join(', ');
+    const artStyle = artUrls ? `style="background-image:${artUrls}"` : '';
     const shareInfo = radarShareInfo(item);
     const mainRow = existing
       ? `<div class="radar-act-row single"><button type="button" class="radar-tracked" data-rad-open="${esc(existing.id)}">ON BOARD (${esc(existing.stage.toUpperCase())})</button></div>`
-      : `<div class="radar-act-row"><button type="button" class="btn" data-rad-add="${item.igdbId}" data-rad-stage="Backlogged">+ Backlog</button><button type="button" class="btn primary" data-rad-add="${item.igdbId}" data-rad-stage="Planned">+ Planned</button></div>`;
-    const calBtn = item.releaseDate
-      ? `<button type="button" class="btn radar-cal-btn${watched ? ' on' : ''}" data-rad-cal="${item.igdbId}" title="${watched ? 'Remove release from Calendar' : 'Add release date to Calendar'}">${watched ? '✓ Tracked' : '📅 Calendar'}</button>`
+      : `<div class="radar-act-row"><button type="button" class="btn" data-rad-add="${esc(k)}" data-rad-stage="Backlogged">+ Backlog</button><button type="button" class="btn primary" data-rad-add="${esc(k)}" data-rad-stage="Planned">+ Planned</button></div>`;
+    const watchBtn = `<button type="button" class="btn radar-watch-btn${onWatch ? ' on' : ''}" data-rad-watch="${esc(k)}" title="${onWatch ? 'Remove from Radar Watchlist' : 'Save game profile to Radar Watchlist'}">${onWatch ? '👁 Saved' : '👁 Watch'}</button>`;
+    const calBtn = item.releaseDate && item.igdbId
+      ? `<button type="button" class="btn radar-cal-btn${watchedCal ? ' on' : ''}" data-rad-cal="${esc(k)}" title="${watchedCal ? 'Remove release from Calendar' : 'Add release date to Calendar'}">${watchedCal ? '✓ Cal' : '📅 Cal'}</button>`
       : '';
-    const shareBtn = `<button type="button" class="btn radar-share-btn" data-rad-share="${item.igdbId}" title="Copy ${esc(shareInfo.source)} link for Discord">🔗 Share</button>`;
-    const utilRow = `<div class="radar-act-row radar-act-util${calBtn ? '' : ' single'}">${calBtn}${shareBtn}</div>`;
+    const shareBtn = `<button type="button" class="btn radar-share-btn" data-rad-share="${esc(k)}" title="Copy ${esc(shareInfo.source)} share message for Discord">🔗 Share</button>`;
+    const utilBtns = [watchBtn, calBtn, shareBtn].filter(Boolean);
+    const utilRow = `<div class="radar-act-row radar-act-util${utilBtns.length === 3 ? ' tri' : ''}">${utilBtns.join('')}</div>`;
     const actions = mainRow + utilRow;
     return `<article class="radar-card">
-      <button type="button" class="radar-art-btn" data-rad-peek="${item.igdbId}" title="Click for details">
-        <div class="radar-art${safeUrl(item.coverUrl) ? '' : ' none'}" ${artStyle}>
-          ${safeUrl(item.coverUrl) ? '' : esc((item.name || '?')[0].toUpperCase())}
+      <button type="button" class="radar-art-btn" data-rad-peek="${esc(k)}" title="Click for details">
+        <div class="radar-art${artUrls ? '' : ' none'}" ${artStyle}>
+          ${artUrls ? '' : esc((item.name || '?')[0].toUpperCase())}
           <div class="radar-badge-top">
             <span class="radar-pill${isSoon ? ' soon' : ''}">${esc(dLbl)}</span>
             ${hypePill}
@@ -3593,7 +3757,7 @@ function renderRadar() {
         </div>
       </button>
       <div class="radar-body">
-        <button type="button" class="radar-title-btn" data-rad-peek="${item.igdbId}"><div class="radar-title" title="${esc(item.name)}">${esc(item.name)}</div></button>
+        <button type="button" class="radar-title-btn" data-rad-peek="${esc(k)}"><div class="radar-title" title="${esc(item.name)}">${esc(item.name)}</div></button>
         <div class="radar-sub">${esc(dev || 'TBA')}</div>
         ${plats ? `<div class="radar-sub small">${esc(plats)}</div>` : ''}
         <div class="radar-actions">${actions}</div>
@@ -3702,12 +3866,24 @@ function renderRadar() {
         ${newsHtml}
       </section>
     </div>`;
-  } else if (radarState.loading && !radarState.data) {
+  } else if (isDiscoverTab && discoverState.loading && !discoverState.data) {
+    bodyHtml = '<div class="radar-empty"><p>Scanning live announcements, Steam Upcoming &amp; IGDB TBA…</p></div>';
+  } else if (isDiscoverTab && discoverState.error && !discoverState.data) {
+    bodyHtml = `<div class="radar-empty"><p class="err">${esc(discoverState.error)}</p><button type="button" class="btn" id="discoverRetryBtn">Try again</button></div>`;
+  } else if (isWatchlistTab && !rawList.length) {
+    bodyHtml = `<div class="radar-empty">
+      <h3>Your Radar Watchlist is empty</h3>
+      <p>Click <b>👁 Watch</b> on any Radar or Discover card to save TBA and unreleased games here without cluttering your production Backlog.</p>
+      <button type="button" class="btn primary" id="watchGoDiscoverBtn">✨ Browse Discover &amp; TBA</button>
+    </div>`;
+  } else if (isIgdbOnlyTab && radarState.loading && !radarState.data) {
     bodyHtml = '<div class="radar-empty"><p>Scanning IGDB for hyped releases…</p></div>';
-  } else if (radarState.error && !radarState.data) {
+  } else if (isIgdbOnlyTab && radarState.error && !radarState.data) {
     bodyHtml = `<div class="radar-empty"><p class="err">${esc(radarState.error)}</p><button type="button" class="btn" id="radarRetryBtn">Try again</button></div>`;
   } else if (!rawList.length) {
     bodyHtml = '<div class="radar-empty"><p>No games match this platform filter / window.</p></div>';
+  } else if (isDiscoverTab) {
+    bodyHtml = `<div class="radar-grid sz-${radarState.size}">${rawList.map(renderCard).join('')}</div>`;
   } else if (radarState.sort === 'month') {
     const groups = new Map();
     rawList.sort(byDate).forEach((item) => {
@@ -3735,6 +3911,15 @@ function renderRadar() {
     bodyHtml = `<div class="radar-grid sz-${radarState.size}">${rawList.map(renderCard).join('')}</div>`;
   }
 
+  const watchCount = Array.isArray(state.radarWatchlist) ? state.radarWatchlist.length : 0;
+  const dCounts = (discoverState.data && discoverState.data.counts) || { announced: 0, steam: 0, igdbTba: 0 };
+  const discSrcBar = isDiscoverTab ? `<div class="seg" role="group" aria-label="Discovery source">
+    <button type="button" class="${discoverState.srcFilter === 'all' ? 'on' : ''}" data-disc-src="all">ALL</button>
+    <button type="button" class="${discoverState.srcFilter === 'announced' ? 'on' : ''}" data-disc-src="announced">JUST ANNOUNCED (${dCounts.announced})</button>
+    <button type="button" class="${discoverState.srcFilter === 'steam' ? 'on' : ''}" data-disc-src="steam">STEAM UPCOMING (${dCounts.steam})</button>
+    <button type="button" class="${discoverState.srcFilter === 'igdb_tba' ? 'on' : ''}" data-disc-src="igdb_tba">IGDB TBA (${dCounts.igdbTba})</button>
+  </div>` : '';
+
   root.innerHTML = `<div class="radar-page" data-plat="${esc(isUpdatesTab ? 'all' : platRule.id)}">
     <div class="radar-head">
       <div class="radar-head-left">
@@ -3742,6 +3927,8 @@ function renderRadar() {
         <div class="seg" role="tablist">
           <button type="button" class="${radarState.tab === 'upcoming' ? 'on' : ''}" data-rad-tab="upcoming">UPCOMING HYPE</button>
           <button type="button" class="${radarState.tab === 'trending' ? 'on' : ''}" data-rad-tab="trending">TRENDING RECENT</button>
+          <button type="button" class="${radarState.tab === 'discover' ? 'on' : ''}" data-rad-tab="discover">✨ DISCOVER &amp; TBA</button>
+          <button type="button" class="${radarState.tab === 'watchlist' ? 'on' : ''}" data-rad-tab="watchlist">👁 WATCHLIST${watchCount ? ` (${watchCount})` : ''}</button>
           <button type="button" class="${radarState.tab === 'updates' ? 'on' : ''}" data-rad-tab="updates">⚡ UPDATES &amp; EVENTS</button>
         </div>
         ${radarState.tab === 'upcoming' ? `<div class="seg" role="group" aria-label="Time window">
@@ -3749,30 +3936,42 @@ function renderRadar() {
           <button type="button" class="${radarState.days === 120 ? 'on' : ''}" data-rad-days="120">4 MO</button>
           <button type="button" class="${radarState.days === 365 ? 'on' : ''}" data-rad-days="365">1 YR</button>
         </div>` : ''}
+        ${discSrcBar}
       </div>
       ${isUpdatesTab ? '' : `<div class="radar-head-right">
-        <div class="seg" role="group" aria-label="Sort Radar">
+        ${isDiscoverTab ? '' : `<div class="seg" role="group" aria-label="Sort Radar">
           <button type="button" class="${radarState.sort === 'month' ? 'on' : ''}" data-rad-sort="month">BY MONTH</button>
           <button type="button" class="${radarState.sort === 'date' ? 'on' : ''}" data-rad-sort="date">BY DATE</button>
           <button type="button" class="${radarState.sort === 'hype' ? 'on' : ''}" data-rad-sort="hype">BY HYPE</button>
-        </div>
+        </div>`}
         <div class="seg" role="group" aria-label="Poster size">
           <button type="button" class="${radarState.size === 's' ? 'on' : ''}" data-rad-size="s" title="Small posters">S</button>
           <button type="button" class="${radarState.size === 'm' ? 'on' : ''}" data-rad-size="m" title="Medium posters">M</button>
           <button type="button" class="${radarState.size === 'l' ? 'on' : ''}" data-rad-size="l" title="Large posters">L</button>
         </div>
-        <button type="button" class="btn" id="radarRefreshBtn" ${radarState.loading ? 'disabled' : ''}>${radarState.loading ? 'Scanning…' : '↻ Refresh'}</button>
+        ${isWatchlistTab
+          ? `<button type="button" class="btn" id="watchRefreshBtn" ${discoverState.refreshingWatch || !watchCount ? 'disabled' : ''}>${discoverState.refreshingWatch ? 'Checking…' : '↻ Check Dates'}</button>`
+          : (isDiscoverTab
+            ? `<button type="button" class="btn" id="discoverRefreshBtn" ${discoverState.loading ? 'disabled' : ''}>${discoverState.loading ? 'Scanning…' : '↻ Scan Now'}</button>`
+            : `<button type="button" class="btn" id="radarRefreshBtn" ${radarState.loading ? 'disabled' : ''}>${radarState.loading ? 'Scanning…' : '↻ Refresh'}</button>`)}
       </div>`}
     </div>
     ${isUpdatesTab ? '' : `<div class="radar-filters">
       ${RADAR_PLAT_FILTERS.map((f) => `<button type="button" class="qpill radar-plat-pill${radarState.plat === f.id ? ' on' : ''}" style="--pf-c:${f.color}" data-rad-plat="${f.id}"><span class="radar-plat-dot"></span>${esc(f.label)}</button>`).join('')}
-      <span class="muted small" style="margin-left:auto">Click poster to peek · 📅 Calendar · 🔗 Share to Discord</span>
+      <span class="muted small" style="margin-left:auto">Click poster to peek · 👁 Watchlist · 📅 Calendar · 🔗 Share</span>
     </div>`}
     ${bodyHtml}
   </div>`;
 
   if ($('radarRefreshBtn')) $('radarRefreshBtn').onclick = () => loadRadar(true);
   if ($('radarRetryBtn')) $('radarRetryBtn').onclick = () => loadRadar(true);
+  if ($('discoverRefreshBtn')) $('discoverRefreshBtn').onclick = () => loadDiscover(true);
+  if ($('discoverRetryBtn')) $('discoverRetryBtn').onclick = () => loadDiscover(true);
+  if ($('watchRefreshBtn')) $('watchRefreshBtn').onclick = () => refreshWatchlistDates();
+  if ($('watchGoDiscoverBtn')) $('watchGoDiscoverBtn').onclick = () => { radarState.tab = 'discover'; renderRadar(); };
+  root.querySelectorAll('[data-disc-src]').forEach((b) => {
+    b.onclick = () => { discoverState.srcFilter = b.dataset.discSrc; renderRadar(); };
+  });
   root.querySelectorAll('[data-rad-tab]').forEach((b) => {
     b.onclick = () => { radarState.tab = b.dataset.radTab; renderRadar(); };
   });
@@ -3808,16 +4007,19 @@ function renderRadar() {
     b.onclick = () => openDetail(b.dataset.radOpen);
   });
   root.querySelectorAll('[data-rad-add]').forEach((b) => {
-    b.onclick = () => addFromRadar(+b.dataset.radAdd, b.dataset.radStage, b);
+    b.onclick = () => { const it = byKey.get(b.dataset.radAdd); if (it) addCardFromRadar(it, b.dataset.radStage, b); };
+  });
+  root.querySelectorAll('[data-rad-watch]').forEach((b) => {
+    b.onclick = () => { const it = byKey.get(b.dataset.radWatch); if (it) toggleRadarWatchlist(it); };
   });
   root.querySelectorAll('[data-rad-cal]').forEach((b) => {
-    b.onclick = () => { const it = byIgdbId.get(+b.dataset.radCal); if (it) toggleReleaseWatch(it); };
+    b.onclick = () => { const it = byKey.get(b.dataset.radCal); if (it) toggleReleaseWatch(it); };
   });
   root.querySelectorAll('[data-rad-share]').forEach((b) => {
-    b.onclick = () => { const it = byIgdbId.get(+b.dataset.radShare); if (it) shareRadarGame(it); };
+    b.onclick = () => { const it = byKey.get(b.dataset.radShare); if (it) shareRadarGame(it); };
   });
   root.querySelectorAll('[data-rad-peek]').forEach((b) => {
-    b.onclick = () => { const it = byIgdbId.get(+b.dataset.radPeek); if (it) openRadarPeek(it); };
+    b.onclick = () => { const it = byKey.get(b.dataset.radPeek); if (it) openRadarPeek(it); };
   });
 
   // Wire Updates & Events + Official Steam Feed controls

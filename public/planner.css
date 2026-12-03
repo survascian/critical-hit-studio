@@ -698,6 +698,11 @@ body:not([data-view="board"]) #board { display: none !important; }
 .radar-pill { font: 700 9.5px 'Orbitron', sans-serif; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; background: rgba(11,12,16,.84); border: 1px solid rgba(255,255,255,.16); color: #f2f4f8; backdrop-filter: blur(6px); }
 .radar-pill.hype { color: #ff8a5b; border-color: rgba(255,138,91,.5); }
 .radar-pill.soon { color: var(--rad-accent); border-color: var(--rad-rim); }
+.radar-pill.src-announced { color: #f472b6; border-color: rgba(244,114,182,.55); }
+.radar-pill.src-steam { color: #66c0f4; border-color: rgba(102,192,244,.55); }
+.radar-pill.src-igdb_tba { color: #c084fc; border-color: rgba(192,132,252,.55); }
+.radar-watch-btn.on { border-color: rgba(192,132,252,.65) !important; color: #d8b4fe !important; background: rgba(168,85,247,.18) !important; }
+.radar-act-row.tri { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .radar-body { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .radar-title { font: 700 14.5px/1.15 'Rajdhani', sans-serif; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .radar-grid.sz-s .radar-title { font-size: 13px; }

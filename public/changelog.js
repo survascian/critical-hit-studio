@@ -6,6 +6,13 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.8.8',
+      title: 'Fix Simple Mode Card Layout',
+      items: [
+        'Fixed a layout regression in Simple Mode where the game poster stacked above the logo/title instead of sitting cleanly side-by-side.'
+      ]
+    },
+    {
       version: '2.8.7',
       title: 'Discord Rich Presence Artwork Picker (SteamGridDB Square Icons)',
       items: [

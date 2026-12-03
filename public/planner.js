@@ -301,12 +301,13 @@ function cardEl(g) {
   c.className = 'card' + (simpleBoard ? ' simple-card' : ''); c.dataset.id = g.id; c.style.setProperty('--stage', (STAGES.find((s) => s.id === g.stage) || STAGES[0]).color);
   if (simpleBoard) {
     const logo = g.useLogo && g.logo && safeUrl(g.logo);
-    c.innerHTML = `
+    c.innerHTML = `<div class="card-body">
       <div class="card-cover-col"><div class="card-cover ${g.cover ? '' : 'none'}" style="background-image:${cssUrl(g.cover)}">${g.cover ? '' : esc((g.name || '?').charAt(0).toUpperCase())}</div></div>
       <div class="card-main">
         ${logo ? `<div class="card-title has-logo"><img class="card-logo ${logoCls(logo)}" data-src="${esc(logo)}" src="${esc(logoSrc(logo))}" alt="${esc(g.name)}" title="${esc(g.name)}"></div>` : `<div class="card-title">${esc(g.name)}</div>`}
         <div class="card-sub">${esc(formatStudioForTheme(studioOf(g) || 'Unknown studio'))}</div>
-      </div>`;
+      </div>
+    </div>`;
     if (logo) fitLogo(logo);
     c.addEventListener('click', () => openDetail(g.id));
     return c;

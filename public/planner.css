@@ -467,7 +467,7 @@ body:not([data-view="board"]) .qbar { display: none; }
 .qbar .filter { width: 185px; padding: 4px 10px; font-size: 14px; }
 .qbar .toggle { font: 600 14px 'Rajdhani', sans-serif; letter-spacing: 0; text-transform: none; color: var(--mute); display: flex; flex-direction: row; align-items: center; gap: 6px; cursor: pointer; user-select: none; white-space: nowrap; }
 body.simple-board .qbar-left { display: none; }
-.card.simple-card { align-items: center; }
+.card.simple-card .card-body { align-items: center; padding: 8px 9px; }
 .card.simple-card .chips { display: none; }
 .card.simple-card .card-main { display: flex; flex-direction: column; justify-content: center; }
 

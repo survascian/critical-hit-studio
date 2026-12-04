@@ -981,7 +981,11 @@ function renderTitles(g) {
   $('plTitles').innerHTML = p.titles.map((t, i) => `<div class="ttl"><button type="button" class="pick${p.chosen === i ? ' on' : ''}" data-i="${i}" title="Use this title" aria-label="Choose title ${i + 1}"></button><input class="field" data-i="${i}" value="${esc(t)}" maxlength="120" placeholder="Title option ${i + 1}"><small class="muted">${t.length ? t.length + (t.length > 60 ? ' (may cut off)' : '') : ''}</small></div>`).join('');
 }
 let thumbPickSlot = -1;
-let tcState = { pkgTab: 'thumb', selectedGameId: '', libQuery: '', sort: 'stage', view: 'canvas', selectedKey: '', ovSafe: true, ovBadge: true, ovHover: true, ovProg: true, durType: 'standard', durCustom: 'PREMIERE', titleText: '' };
+let tcState = {
+  pkgTab: 'thumb', selectedGameId: '', libQuery: '', sort: 'stage', view: 'canvas', selectedKey: '',
+  ovSafe: true, ovBadge: true, ovHover: true, ovProg: true, durType: 'standard', durCustom: 'PREMIERE', titleText: '',
+  collapsedStages: (() => { try { const a = JSON.parse(localStorage.getItem('chl_pkg_collapsed') || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); } })()
+};
 
 function renderThumbs(g) {
   const p = planOf(g);
@@ -2800,20 +2804,38 @@ function renderThumbnailPage() {
   const boardGames = state.games.filter((g) => !lq || g.name.toLowerCase().includes(lq) || (g.stage || '').toLowerCase().includes(lq) || (g.part ? ('part ' + g.part).includes(lq) : false));
 
   let libBodyHtml = '';
+  const pendingIconGames = [];
   stageOrder.forEach((stName) => {
     const grp = boardGames.filter((g) => g.stage === stName);
     if (!grp.length) return;
     const stObj = STAGES.find((s) => s.id === stName);
     const col = stObj ? stObj.color : '#8b93a7';
-    libBodyHtml += `<div class="th-group-lbl"><span class="th-group-dot" style="background:${col}"></span><span>${esc(stName)} (${grp.length})</span></div><div class="th-lib-list">` + grp.map((g) => {
+    const isCollapsed = !lq && tcState.collapsedStages && tcState.collapsedStages.has(stName);
+    libBodyHtml += `<button type="button" class="th-group-lbl${isCollapsed ? ' collapsed' : ''}" data-pkg-grp="${esc(stName)}" aria-expanded="${!isCollapsed}"><span class="th-group-dot" style="background:${col}"></span><span>${esc(stName)} (${grp.length})</span><span class="th-group-chev">▾</span></button>`;
+    if (isCollapsed) return;
+    libBodyHtml += `<div class="th-lib-list">` + grp.map((g) => {
       const p = planOf(g);
+      const thumbUrl = p.thumbs.find((u) => !!safeUrl(u));
       const tCount = p.thumbs.filter((u) => !!safeUrl(u)).length;
-      const firstThumb = p.thumbs.find((u) => !!safeUrl(u)) || g.banner || g.cover;
       const hasDesc = !!(g.ytDesc && (g.ytDesc.intro || g.ytDesc.extraMusic || g.ytDesc.extraTags));
       const isOn = activeGame && activeGame.id === g.id;
       const lbl = g.name + (g.part > 0 ? ` · P${g.part}` : '');
+      let covCls = 'pkg-lib-cover';
+      let covSrc = '';
+      if (thumbUrl) {
+        covSrc = thumbUrl;
+      } else if (g.icon && safeUrl(g.icon)) {
+        covCls += ' is-icon'; covSrc = g.icon;
+      } else if (g.logo && safeUrl(g.logo)) {
+        covCls += ' is-logo'; covSrc = g.logo;
+        if (appSettings.sgdbHasKey && !g._iconChecked) pendingIconGames.push(g);
+      } else {
+        covCls += ' is-icon';
+        if (appSettings.sgdbHasKey && !g._iconChecked) pendingIconGames.push(g);
+        else if (g.banner && safeUrl(g.banner)) { covCls = 'pkg-lib-cover'; covSrc = g.banner; }
+      }
       return `<button type="button" class="th-lib-item${isOn ? ' on' : ''}" data-pkg-game="${esc(g.id)}">
-        <div class="pkg-lib-cover">${safeUrl(firstThumb) ? `<img src="${esc(safeUrl(firstThumb))}" alt="" loading="lazy">` : esc((g.name || '?')[0].toUpperCase())}</div>
+        <div class="${covCls}" data-pkg-ico="${esc(g.id)}">${safeUrl(covSrc) ? `<img src="${esc(safeUrl(covSrc))}" alt="" loading="lazy">` : esc((g.name || '?')[0].toUpperCase())}</div>
         <div class="th-lib-meta">
           <div class="th-lib-title" title="${esc(lbl)}">${esc(lbl)}</div>
           <div class="th-lib-sub"><span class="pkg-dot${tCount ? ' ok' : ''}">${tCount} thumb${tCount === 1 ? '' : 's'}</span><span class="pkg-dot${hasDesc ? ' ok' : ''}" style="margin-left:4px">${hasDesc ? 'desc ✓' : 'desc'}</span></div>
@@ -2822,16 +2844,20 @@ function renderThumbnailPage() {
     }).join('') + '</div>';
   });
   if (standaloneItems.length) {
-    libBodyHtml += `<div class="th-group-lbl"><span class="th-group-dot" style="background:#8b93a7"></span><span>Standalone Thumbs (${standaloneItems.length})</span></div><div class="th-lib-list">` + standaloneItems.map((e) => {
-      const isOn = !activeGame && sel && sel.key === e.key;
-      return `<button type="button" class="th-lib-item${isOn ? ' on' : ''}" data-th-pick="${esc(e.key)}">
-        <div class="th-lib-thumb"><img src="${esc(e.src)}" alt="" loading="lazy"></div>
-        <div class="th-lib-meta">
-          <div class="th-lib-title" title="${esc(e.label)}">${esc(e.label)}</div>
-          <div class="th-lib-sub">Standalone</div>
-        </div>
-      </button>`;
-    }).join('') + '</div>';
+    const isCollapsed = !lq && tcState.collapsedStages && tcState.collapsedStages.has('__standalone__');
+    libBodyHtml += `<button type="button" class="th-group-lbl${isCollapsed ? ' collapsed' : ''}" data-pkg-grp="__standalone__" aria-expanded="${!isCollapsed}"><span class="th-group-dot" style="background:#8b93a7"></span><span>Standalone Thumbs (${standaloneItems.length})</span><span class="th-group-chev">▾</span></button>`;
+    if (!isCollapsed) {
+      libBodyHtml += `<div class="th-lib-list">` + standaloneItems.map((e) => {
+        const isOn = !activeGame && sel && sel.key === e.key;
+        return `<button type="button" class="th-lib-item${isOn ? ' on' : ''}" data-th-pick="${esc(e.key)}">
+          <div class="th-lib-thumb"><img src="${esc(e.src)}" alt="" loading="lazy"></div>
+          <div class="th-lib-meta">
+            <div class="th-lib-title" title="${esc(e.label)}">${esc(e.label)}</div>
+            <div class="th-lib-sub">Standalone</div>
+          </div>
+        </button>`;
+      }).join('') + '</div>';
+    }
   }
   if (!libBodyHtml) {
     libBodyHtml = '<div class="muted small" style="padding:14px 4px;text-align:center">No matching videos yet. Add a game to your board or click <b>+ Import</b> above.</div>';
@@ -2972,6 +2998,30 @@ function renderThumbnailPage() {
       const nf = $('pkgLibFilter');
       if (nf) { nf.focus(); try { nf.setSelectionRange(pos, pos); } catch (err) {} }
     };
+  }
+  root.querySelectorAll('[data-pkg-grp]').forEach((b) => {
+    b.onclick = () => {
+      const st = b.dataset.pkgGrp;
+      if (tcState.collapsedStages.has(st)) tcState.collapsedStages.delete(st);
+      else tcState.collapsedStages.add(st);
+      try { localStorage.setItem('chl_pkg_collapsed', JSON.stringify([...tcState.collapsedStages])); } catch (err) {}
+      renderThumbnailPage();
+    };
+  });
+  // Lazily hydrate SteamGridDB square icons for thumbnail-less games in the visible sidebar
+  if (pendingIconGames.length) {
+    pendingIconGames.slice(0, 8).forEach((g) => {
+      g._iconChecked = true;
+      api(`/api/sgdb/icon?name=${encodeURIComponent(g.name || '')}${g.sgdbId ? '&sgdbId=' + encodeURIComponent(g.sgdbId) : ''}`)
+        .then((r) => {
+          if (r && r.url && safeUrl(r.url)) {
+            g.icon = r.url;
+            save(false);
+            const box = root.querySelector(`[data-pkg-ico="${CSS.escape(g.id)}"]`);
+            if (box) { box.className = 'pkg-lib-cover is-icon'; box.innerHTML = `<img src="${esc(safeUrl(r.url))}" alt="" loading="lazy">`; }
+          }
+        }).catch(() => {});
+    });
   }
   root.querySelectorAll('[data-pkg-tab]').forEach((b) => {
     b.onclick = () => { tcState.pkgTab = b.dataset.pkgTab; renderThumbnailPage(); };

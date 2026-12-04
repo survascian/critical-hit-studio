@@ -6,6 +6,16 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.9.2',
+      title: 'Ownership Label Fit & Packaging Sidebar/Toggle Polish',
+      items: [
+        'Fixed long custom ownership labels (like "Borrowed") getting cut off under board card posters by switching to crisp condensed typography with clean wrapping.',
+        'Fixed the Dark Mode / Light Mode toggle in Packaging so both buttons fill the full width evenly with no trailing blank space.',
+        'Made every production stage section (Editing, Writing, Planned, etc.) in the Packaging video sidebar collapsible with remembered state.',
+        'Replaced cramped portrait posters in the Packaging sidebar with square SteamGridDB game icons (or clean logos) whenever a video has no thumbnails yet.'
+      ]
+    },
+    {
       version: '2.9.1',
       title: 'Fix Discover & TBA Error + Clean Icon-Only Radar Card Buttons',
       items: [

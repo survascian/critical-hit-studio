@@ -371,6 +371,18 @@ function startServer(opts) {
       // ----- SteamGridDB (poster / banner / logo artwork) -----
       if (p === '/api/sgdb/search' && req.method === 'GET') return sendJson(res, 200, { results: await sgdb.search(url.searchParams.get('q') || '', getSettings().sgdbApiKey) });
       if (p === '/api/sgdb/assets' && req.method === 'GET') return sendJson(res, 200, { items: await sgdb.assets(url.searchParams.get('kind'), url.searchParams.get('game'), getSettings().sgdbApiKey) });
+      if (p === '/api/sgdb/icon' && req.method === 'GET') {
+        const s = getSettings();
+        if (!s.sgdbApiKey) return sendJson(res, 200, { url: '' });
+        const name = (url.searchParams.get('name') || '').trim();
+        const sgdbId = parseInt(url.searchParams.get('sgdbId') || '0', 10) || 0;
+        if (!name && !sgdbId) return sendJson(res, 200, { url: '' });
+        const cKey = sgdbId ? 'id:' + sgdbId : 'name:' + name.toLowerCase();
+        if (sgdbIconCache.has(cKey)) return sendJson(res, 200, { url: sgdbIconCache.get(cKey) || '' });
+        const found = (await sgdb.bestIconUrl(name, sgdbId, s.sgdbApiKey)) || '';
+        sgdbIconCache.set(cKey, found);
+        return sendJson(res, 200, { url: found });
+      }
       if (p === '/api/sgdb/pick' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 100 * 1024)).toString('utf8'));
         const img = await sgdb.download(b.url, b.kind, b.game);

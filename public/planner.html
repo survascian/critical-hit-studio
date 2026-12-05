@@ -366,6 +366,33 @@
               <div class="row"><button id="brandSave" class="btn primary" type="button">SAVE APPEARANCE</button></div>
             </section>
             <section class="set-sec">
+              <h4>Font Styles</h4>
+              <p class="muted small">Pick an overall font preset for the app, or customize individual areas below (changes preview live).</p>
+              <div class="row">
+                <label style="min-width:260px">Overall font preset
+                  <select id="setFontPreset" class="field">
+                    <option value="default">Studio Default (Orbitron + Rajdhani)</option>
+                    <option value="modern">Clean Modern (Segoe UI / Inter)</option>
+                    <option value="tactical">Tactical HUD (Bahnschrift + Consolas)</option>
+                    <option value="editorial">Editorial Calm (Trebuchet + Georgia)</option>
+                    <option value="arcade">Arcade Bold (Teko + Rajdhani)</option>
+                    <option value="mono">Terminal Mono (Cascadia / Consolas)</option>
+                  </select>
+                </label>
+                <button id="fontResetBtn" class="btn" type="button" style="align-self:flex-end">Reset fonts</button>
+              </div>
+              <details class="manual" style="margin-top:4px">
+                <summary>Individual custom font overrides</summary>
+                <div class="font-grid">
+                  <label>Headers &amp; Navigation<select id="setFontHead" class="field"></select></label>
+                  <label>Body &amp; Controls<select id="setFontBody" class="field"></select></label>
+                  <label>Game Card Titles<select id="setFontTitle" class="field"></select></label>
+                  <label>Ownership &amp; Badges<select id="setFontBadge" class="field"></select></label>
+                  <label>Notes, Journal &amp; Descriptions<select id="setFontNotes" class="field"></select></label>
+                </div>
+              </details>
+            </section>
+            <section class="set-sec">
               <h4>Board cards</h4>
               <p class="muted small">Choose what shows on each card. Nothing is deleted; hidden items stay in the game's details.</p>
               <div id="dispBox" class="disp-box"></div>

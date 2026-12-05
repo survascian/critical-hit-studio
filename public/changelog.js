@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '2.9.3',
+      title: 'Ownership & Hype Alignment Fix, Xbone Rename & Custom Font Styles',
+      items: [
+        'Fixed alignment between ownership labels and the hype fire meter under board posters, and switched ownership labels to a bolder, clearer font.',
+        'Renamed the Xbox One platform label and pill to Xbone / XBONE (still matching "Xbox One" from IGDB automatically).',
+        'Added Font Styles in Settings → Appearance with 6 live-previewing overall presets (Studio Default, Clean Modern, Tactical HUD, Editorial Calm, Arcade Bold, Terminal Mono) plus individual custom font overrides for Headers, Body, Card Titles, Ownership/Badges, and Notes/Journal.'
+      ]
+    },
+    {
       version: '2.9.2',
       title: 'Ownership Label Fit & Packaging Sidebar/Toggle Polish',
       items: [

@@ -2016,6 +2016,83 @@ function updateChannelUI() {
     }
   }
 }
+const FONT_STACKS = {
+  orbitron: "'Orbitron', sans-serif",
+  rajdhani: "'Rajdhani', system-ui, sans-serif",
+  teko: "'Teko', sans-serif",
+  segoe: "'Segoe UI', 'Inter', system-ui, sans-serif",
+  bahnschrift: "'Bahnschrift', 'Segoe UI', system-ui, sans-serif",
+  trebuchet: "'Trebuchet MS', 'Segoe UI', sans-serif",
+  georgia: "'Georgia', 'Times New Roman', serif",
+  verdana: "'Verdana', 'Segoe UI', sans-serif",
+  mono: "'Cascadia Code', 'Consolas', 'Courier New', monospace"
+};
+const FONT_OPTIONS = [
+  { id: '', label: 'Use Overall Preset' },
+  { id: 'orbitron', label: 'Orbitron (Sci-Fi)' },
+  { id: 'rajdhani', label: 'Rajdhani (Tech)' },
+  { id: 'teko', label: 'Teko (Tall Arcade)' },
+  { id: 'segoe', label: 'Segoe UI / Inter (Clean)' },
+  { id: 'bahnschrift', label: 'Bahnschrift (Tactical HUD)' },
+  { id: 'trebuchet', label: 'Trebuchet MS (Warm)' },
+  { id: 'georgia', label: 'Georgia (Editorial Serif)' },
+  { id: 'verdana', label: 'Verdana (Wide Clean)' },
+  { id: 'mono', label: 'Cascadia / Consolas (Mono)' }
+];
+const FONT_PRESETS = {
+  default:   { head: 'orbitron',    body: 'rajdhani',    title: 'rajdhani',    badge: 'segoe',       notes: 'segoe' },
+  modern:    { head: 'segoe',       body: 'segoe',       title: 'segoe',       badge: 'segoe',       notes: 'segoe' },
+  tactical:  { head: 'bahnschrift', body: 'bahnschrift', title: 'bahnschrift', badge: 'bahnschrift', notes: 'mono' },
+  editorial: { head: 'trebuchet',   body: 'segoe',       title: 'trebuchet',   badge: 'segoe',       notes: 'georgia' },
+  arcade:    { head: 'teko',        body: 'rajdhani',    title: 'teko',        badge: 'bahnschrift', notes: 'segoe' },
+  mono:      { head: 'mono',        body: 'mono',        title: 'mono',        badge: 'mono',        notes: 'mono' }
+};
+function applyFontStyles() {
+  const presetId = FONT_PRESETS[appSettings.fontPreset] ? appSettings.fontPreset : 'default';
+  const base = FONT_PRESETS[presetId];
+  const cf = (appSettings.customFonts && typeof appSettings.customFonts === 'object') ? appSettings.customFonts : {};
+  const isCustom = presetId !== 'default' || Object.keys(cf).some((k) => !!cf[k]);
+  const rootEl = document.documentElement;
+  if (isCustom) rootEl.setAttribute('data-font-custom', '1');
+  else rootEl.removeAttribute('data-font-custom');
+  ['head', 'body', 'title', 'badge', 'notes'].forEach((slot) => {
+    const key = (cf[slot] && FONT_STACKS[cf[slot]]) ? cf[slot] : base[slot];
+    rootEl.style.setProperty(`--font-${slot}`, FONT_STACKS[key] || FONT_STACKS.segoe);
+  });
+}
+function renderFontSettings() {
+  if ($('setFontPreset')) $('setFontPreset').value = FONT_PRESETS[appSettings.fontPreset] ? appSettings.fontPreset : 'default';
+  const cf = (appSettings.customFonts && typeof appSettings.customFonts === 'object') ? appSettings.customFonts : {};
+  const optsHtml = FONT_OPTIONS.map((o) => `<option value="${o.id}">${esc(o.label)}</option>`).join('');
+  [['setFontHead', 'head'], ['setFontBody', 'body'], ['setFontTitle', 'title'], ['setFontBadge', 'badge'], ['setFontNotes', 'notes']].forEach(([id, key]) => {
+    const sel = $(id); if (!sel) return;
+    if (!sel.options.length) sel.innerHTML = optsHtml;
+    sel.value = cf[key] || '';
+  });
+}
+async function saveFontSettings() {
+  const fontPreset = ($('setFontPreset') && $('setFontPreset').value) || 'default';
+  const customFonts = {};
+  [['setFontHead', 'head'], ['setFontBody', 'body'], ['setFontTitle', 'title'], ['setFontBadge', 'badge'], ['setFontNotes', 'notes']].forEach(([id, key]) => {
+    const v = ($(id) && $(id).value) || '';
+    if (v) customFonts[key] = v;
+  });
+  appSettings.fontPreset = fontPreset;
+  appSettings.customFonts = customFonts;
+  applyFontStyles();
+  try { await putJson('/api/settings', { fontPreset, customFonts }); } catch (e) { toast(e.message); }
+}
+if ($('setFontPreset')) $('setFontPreset').onchange = () => { saveFontSettings(); toast('Font preset updated'); };
+['setFontHead', 'setFontBody', 'setFontTitle', 'setFontBadge', 'setFontNotes'].forEach((id) => {
+  if ($(id)) $(id).onchange = saveFontSettings;
+});
+if ($('fontResetBtn')) $('fontResetBtn').onclick = () => {
+  if ($('setFontPreset')) $('setFontPreset').value = 'default';
+  ['setFontHead', 'setFontBody', 'setFontTitle', 'setFontBadge', 'setFontNotes'].forEach((id) => { if ($(id)) $(id).value = ''; });
+  saveFontSettings();
+  toast('Fonts reset to Studio Default');
+};
+
 function applyBrandingUI() {
   const th = ['default', 'isac', 'discord', 'oled'].includes(appSettings.theme) ? appSettings.theme : 'default';
   document.documentElement.setAttribute('data-theme', th);
@@ -2027,6 +2104,7 @@ function applyBrandingUI() {
   const aw = $('accentRowWrap'); if (aw) aw.classList.toggle('hidden', th !== 'default' && th !== 'oled');
   document.querySelectorAll('#themePicker .theme-card').forEach((c) => c.classList.toggle('on', c.dataset.themePick === th));
   const hl = $('navHitList'); if (hl) hl.classList.toggle('hidden', appSettings.showHitList === false);
+  applyFontStyles();
 }
 $('themePicker').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-theme-pick]'); if (!b) return;
@@ -2160,6 +2238,7 @@ function openSettings(tab) {
   if ($('setStartPage')) $('setStartPage').value = appSettings.startPage || 'home';
   $('setShowHitList').checked = appSettings.showHitList !== false;
   $('setUseScores').checked = !!appSettings.useScores;
+  renderFontSettings();
   if ($('setDiscordOn')) $('setDiscordOn').checked = !!appSettings.discordRpcEnabled;
   if ($('setDiscordShowGame')) $('setDiscordShowGame').checked = appSettings.discordRpcShowGame !== false;
   if ($('setDiscordArtMode')) $('setDiscordArtMode').value = appSettings.discordRpcArtMode || 'icon';

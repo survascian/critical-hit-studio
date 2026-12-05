@@ -299,7 +299,7 @@ function startServer(opts) {
         const VALID_START = ['home', 'board', 'calendar', 'stats', 'journal', 'thumbnail', 'radar', 'hitlist'];
         if (req.method === 'GET') {
           const s = getSettings();
-          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
+          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', fontPreset: ['default', 'modern', 'tactical', 'editorial', 'arcade', 'mono'].includes(s.fontPreset) ? s.fontPreset : 'default', customFonts: (s.customFonts && typeof s.customFonts === 'object') ? s.customFonts : {}, discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
         }
         if (req.method === 'PUT') {
           const b = JSON.parse((await readBody(req, 100 * 1024)).toString('utf8'));
@@ -331,6 +331,16 @@ function startServer(opts) {
           if (typeof b.showHitList === 'boolean') s.showHitList = b.showHitList;
           if (typeof b.useScores === 'boolean') s.useScores = b.useScores;
           if (typeof b.startPage === 'string' && VALID_START.includes(b.startPage)) s.startPage = b.startPage;
+          if (typeof b.fontPreset === 'string' && ['default', 'modern', 'tactical', 'editorial', 'arcade', 'mono'].includes(b.fontPreset)) s.fontPreset = b.fontPreset;
+          if (b.customFonts && typeof b.customFonts === 'object') {
+            const VALID_F = ['', 'orbitron', 'rajdhani', 'teko', 'segoe', 'bahnschrift', 'trebuchet', 'georgia', 'verdana', 'mono'];
+            const nextF = {};
+            ['head', 'body', 'title', 'badge', 'notes'].forEach((k) => {
+              const v = typeof b.customFonts[k] === 'string' ? b.customFonts[k] : '';
+              if (VALID_F.includes(v) && v) nextF[k] = v;
+            });
+            s.customFonts = nextF;
+          }
           if (typeof b.discordRpcEnabled === 'boolean') s.discordRpcEnabled = b.discordRpcEnabled;
           if (typeof b.discordRpcShowGame === 'boolean') s.discordRpcShowGame = b.discordRpcShowGame;
           if (typeof b.discordRpcArtMode === 'string' && ['icon', 'poster', 'logo'].includes(b.discordRpcArtMode)) s.discordRpcArtMode = b.discordRpcArtMode;

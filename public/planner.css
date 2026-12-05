@@ -2,11 +2,16 @@
   --bg: #0b0c10; --panel: #161920; --panel2: #1d212b; --line: #2a2f3d;
   --red: #e60000; --yellow: #ffc700; --text: #f2f4f8; --mute: #8e96a8;
   --ok: #2ecc71; --warn: #ffc700; --bad: #ff4d4d;
+  --font-head: 'Orbitron', sans-serif;
+  --font-body: 'Rajdhani', system-ui, sans-serif;
+  --font-title: 'Rajdhani', system-ui, sans-serif;
+  --font-badge: 'Segoe UI', 'Inter', system-ui, sans-serif;
+  --font-notes: 'Inter', 'Segoe UI', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--bg); color: var(--text); font-family: 'Rajdhani', system-ui, sans-serif; font-weight: 500; font-size: 16px;
+  background: var(--bg); color: var(--text); font-family: var(--font-body); font-weight: 500; font-size: 16px;
   display: flex; flex-direction: column; overflow: hidden;
   background-image: radial-gradient(circle at 50% -10%, rgba(230,0,0,.14), transparent 55%), linear-gradient(rgba(18,20,26,.85) 2px, transparent 2px), linear-gradient(90deg, rgba(18,20,26,.85) 2px, transparent 2px);
   background-size: 100% 100%, 30px 30px, 30px 30px;
@@ -296,12 +301,12 @@ body:not([data-view="board"]) .topbar .board-tools { visibility: hidden; pointer
 .fieldgroup { display: flex; flex-direction: column; gap: 6px; }
 .fieldgroup .fg-title { font: 700 11px 'Orbitron', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); }
 .fieldgroup .fg-title small { font: 500 12px 'Rajdhani'; letter-spacing: 0; text-transform: none; color: var(--mute); }
-.card-cover-col { flex: 0 0 52px; width: 52px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+.card-cover-col { flex: 0 0 52px; width: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .card-cover-col .card-cover { flex: none; width: 52px; }
-.card-own { font: 700 10px/1.05 'Rajdhani', sans-serif; letter-spacing: .03em; text-transform: uppercase; text-align: center; overflow-wrap: break-word; word-break: keep-all; }
+.card-own { width: 100%; font-family: var(--font-badge); font-weight: 800; font-size: 9.5px; line-height: 1.1; letter-spacing: .01em; text-transform: uppercase; text-align: center; overflow-wrap: break-word; word-break: keep-all; }
 .card-own.owned { color: #2ECC71; }
 .card-own.shanks { color: #FB923C; }
-.card-hype { font-size: 9px; line-height: 1.15; text-align: center; letter-spacing: -1.5px; white-space: nowrap; filter: drop-shadow(0 0 3px rgba(255, 115, 0, .45)); }
+.card-hype { width: 100%; display: flex; align-items: center; justify-content: center; font-size: 9px; line-height: 1; letter-spacing: -1px; padding-left: 1px; white-space: nowrap; filter: drop-shadow(0 0 3px rgba(255, 115, 0, .45)); }
 
 /* ---- v1.7: video plan, moments, packaging, stuck chips, buffer strip ---- */
 .pipebar { flex: none; height: 34px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--line); background: rgba(15,17,23,.7); font: 600 13px 'Rajdhani', sans-serif; white-space: nowrap; overflow: hidden; }
@@ -942,3 +947,38 @@ body.bulk-mode .card { cursor: pointer; }
 .pkg-dots { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
 .pkg-dot { font: 700 9.5px 'Orbitron', sans-serif; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.07); color: var(--mute); }
 .pkg-dot.ok { background: rgba(46,204,113,.16); color: #4ade80; }
+
+/* ---- v2.9.3: Customizable Typography Variable Overrides ---- */
+html[data-font-custom="1"] .col-head h2,
+html[data-font-custom="1"] .sbar-brand,
+html[data-font-custom="1"] .snav-item,
+html[data-font-custom="1"] .btn,
+html[data-font-custom="1"] .seg button,
+html[data-font-custom="1"] .sheet-head h3,
+html[data-font-custom="1"] .sheet h4,
+html[data-font-custom="1"] .radar-head h2,
+html[data-font-custom="1"] .radar-month-head h3,
+html[data-font-custom="1"] .home-brand-title,
+html[data-font-custom="1"] .home-sec-head h2,
+html[data-font-custom="1"] .pkg-tab,
+html[data-font-custom="1"] label { font-family: var(--font-head); }
+
+html[data-font-custom="1"] .card-title,
+html[data-font-custom="1"] .radar-title,
+html[data-font-custom="1"] .home-card-t,
+html[data-font-custom="1"] .th-lib-title { font-family: var(--font-title); }
+
+html[data-font-custom="1"] .chip,
+html[data-font-custom="1"] .card-sub,
+html[data-font-custom="1"] .field,
+html[data-font-custom="1"] .qpill,
+html[data-font-custom="1"] .radar-sub { font-family: var(--font-body); }
+
+html[data-font-custom="1"] .pl-notes,
+html[data-font-custom="1"] .jr-body,
+html[data-font-custom="1"] .jr-preview,
+html[data-font-custom="1"] .ytd-preview,
+html[data-font-custom="1"] .summary,
+html[data-font-custom="1"] .radar-peek-sum { font-family: var(--font-notes); }
+
+.font-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 8px; }

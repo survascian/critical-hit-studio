@@ -843,6 +843,7 @@ function openDetail(id) {
   renderGenreSug(g); renderChecks(g); renderLaunch(g); renderArt(g);
   $('dVideo').value = g.videoUrl || ''; renderVideo(g);
   $('dScript').value = g.scriptUrl || ''; $('dSheet').value = g.sheetUrl || ''; renderLinks(g);
+  renderCardScriptMini(g);
   dAwardsEd.set(g.awards);
   $('dTimely').value = g.timely ? '1' : '';
   renderPlan(g);
@@ -1591,6 +1592,7 @@ function renderBoard() {
   $('calView').classList.toggle('hidden', view !== 'calendar');
   $('statsView').classList.toggle('hidden', view !== 'stats');
   $('journalView').classList.toggle('hidden', view !== 'journal');
+  if ($('scriptsView')) $('scriptsView').classList.toggle('hidden', view !== 'scripts');
   $('thumbView').classList.toggle('hidden', view !== 'thumbnail');
   $('radarView').classList.toggle('hidden', view !== 'radar');
   document.body.dataset.view = view;
@@ -1601,6 +1603,7 @@ function renderBoard() {
     if (view === 'home') renderHome();
     else if (view === 'calendar') renderCalendar();
     else if (view === 'journal') renderJournal();
+    else if (view === 'scripts') renderScriptsPage();
     else if (view === 'thumbnail') renderThumbnailPage();
     else if (view === 'radar') renderRadar();
     else renderStats();
@@ -2453,7 +2456,7 @@ document.addEventListener('keydown', (e) => {
 (async function init() {
   try { hideArchived = localStorage.getItem('chl_hide_archived') === '1'; $('hideArchived').checked = hideArchived; simpleBoard = localStorage.getItem('chl_simple_board') === '1'; $('simpleBoard').checked = simpleBoard; document.body.classList.toggle('simple-board', simpleBoard); } catch (e) { /* ignore */ }
   const qv = new URLSearchParams(location.search).get('view');
-  const VALID_VIEWS = ['home', 'board', 'calendar', 'stats', 'journal', 'thumbnail', 'radar'];
+  const VALID_VIEWS = ['home', 'board', 'calendar', 'stats', 'journal', 'scripts', 'thumbnail', 'radar'];
   await loadSettings();
   if (VALID_VIEWS.includes(qv)) {
     view = qv;
@@ -3262,6 +3265,7 @@ function renderHome() {
     { view: 'calendar', label: 'Calendar', sub: 'Schedule', color: '#22d3ee', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' },
     { view: 'stats', label: 'Stats', sub: 'Recaps & pace', color: '#2ecc71', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>' },
     { view: 'journal', label: 'Journal', sub: `${journalCount} ${journalCount === 1 ? 'note' : 'notes'}`, color: '#ffc700', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>' },
+    { view: 'scripts', label: 'Scripts', sub: `${state.games.filter((g) => g.scriptText && g.scriptText.trim()).length} saved · Vocalscroll`, color: '#38bdf8', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>' },
     { view: 'thumbnail', label: 'Packaging', sub: `${thumbCount} thumbs · desc`, color: '#b36bff', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>' },
     { view: 'radar', label: 'Radar', sub: 'Upcoming hype', color: '#ff7a59', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="12" x2="19" y2="5"/></svg>' }
   ];
@@ -3438,6 +3442,11 @@ function syncDiscordPresence() {
   } else if (view === 'calendar') {
     details = 'Planning Upload Schedule';
     stateText = 'Production Calendar';
+  } else if (view === 'scripts') {
+    const sg = scriptState.gameId ? findGame(scriptState.gameId) : null;
+    if (sg) { gameName = sg.name || ''; sgdbId = sg.sgdbId || null; largeImage = gameRemoteCoverOf(sg); details = `Scripting: ${sg.name}`; }
+    else { details = 'Writing Script'; }
+    stateText = 'Vocalscroll Script Studio';
   } else if (view === 'journal') {
     details = 'Writing Creator Journal';
     stateText = 'Notes & Ideas';
@@ -4306,6 +4315,7 @@ function renderCmdList(q) {
     { label: 'Go to Calendar', sub: 'Page', run: () => { view = 'calendar'; renderBoard(); } },
     { label: 'Go to Stats', sub: 'Page', run: () => { view = 'stats'; renderBoard(); } },
     { label: 'Go to Journal', sub: 'Page', run: () => { view = 'journal'; renderBoard(); } },
+    { label: 'Go to Scripts (Vocalscroll Studio)', sub: 'Page', run: () => openScriptsPage('') },
     { label: 'Go to Packaging (Thumbnails & Descriptions)', sub: 'Page', run: () => openThumbnailPage('', -1, 'thumb') },
     { label: 'Go to Game Radar', sub: 'Page', run: () => { view = 'radar'; renderBoard(); } },
     ...(appSettings.showHitList !== false ? [{ label: 'Go to Critical Hit List', sub: 'Page', run: () => { location.href = '/hitlist'; } }] : []),
@@ -4821,3 +4831,349 @@ function renderPickNext() {
 
 if ($('pickNextBtn')) $('pickNextBtn').onclick = openPickNext;
 if ($('bulkToggle')) $('bulkToggle').onclick = () => setBulkMode(!bulkMode);
+
+// ------------------------------------------------------------------ v3.0.0: Top-Level SCRIPTS Studio & Compact Card Vocalscroll Viewer
+const VS = typeof CHL_VOCALSCROLL !== 'undefined' ? CHL_VOCALSCROLL : null;
+const VOCALSCROLL_URL = 'https://vocalscroll.com';
+const scriptState = {
+  gameId: '',
+  libQuery: '',
+  mode: 'split', // split | edit | preview
+  sectionStyle: (() => { try { const v = localStorage.getItem('chl_vs_sec'); return ['hash', 'brackets', 'double'].includes(v) ? v : 'hash'; } catch (e) { return 'hash'; } })(),
+  wpm: (() => { try { const v = +localStorage.getItem('chl_vs_wpm'); return [130, 155, 175].includes(v) ? v : 155; } catch (e) { return 155; } })(),
+  syncing: false,
+  collapsedStages: (() => { try { const a = JSON.parse(localStorage.getItem('chl_scr_collapsed') || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); } })()
+};
+
+function openScriptsPage(gameId) {
+  if (gameId) scriptState.gameId = gameId;
+  if (!$('detailModal').classList.contains('hidden')) closeModal('detailModal');
+  view = 'scripts';
+  try { localStorage.setItem('chl_view', view); } catch (e) {}
+  renderBoard();
+}
+
+async function importScriptForGame(g) {
+  if (!g) return false;
+  const src = String(g.scriptUrl || '').trim();
+  if (!src) { toast('Paste a Google Docs link or local .txt/.md file path first.'); return false; }
+  scriptState.syncing = true;
+  if (view === 'scripts') renderScriptsPage();
+  if (openId === g.id) renderCardScriptMini(g);
+  try {
+    let adapted = '';
+    if (/docs\.google\.com\/document\/d\//i.test(src)) {
+      const r = await api('/api/script/gdoc?url=' + encodeURIComponent(src));
+      adapted = VS ? VS.htmlToVocalscroll(r.html, { sectionStyle: scriptState.sectionStyle }) : r.html;
+    } else if (/^https?:\/\//i.test(src)) {
+      throw new Error('Only Google Docs links or local .txt/.md files can be imported directly. You can also copy & paste (Ctrl+V) straight into the script editor!');
+    } else {
+      const r = await api('/api/script/local?path=' + encodeURIComponent(src));
+      adapted = VS ? VS.adaptPlainToVocalscroll(r.text, { sectionStyle: scriptState.sectionStyle }) : r.text;
+    }
+    g.scriptText = adapted;
+    g.scriptSyncedAt = Date.now();
+    g.updatedAt = Date.now();
+    save(true);
+    toast(`Imported & adapted script for "${g.name}"!`);
+    return true;
+  } catch (e) {
+    toast(e.message || 'Could not import script', null, 8000);
+    return false;
+  } finally {
+    scriptState.syncing = false;
+    if (view === 'scripts') renderScriptsPage();
+    if (openId === g.id) renderCardScriptMini(g);
+  }
+}
+
+function adaptGameScript(g) {
+  if (!g || !VS) return;
+  if (!(g.scriptText || '').trim()) { toast('Import or paste a script first.'); return; }
+  g.scriptText = VS.adaptPlainToVocalscroll(g.scriptText, { sectionStyle: scriptState.sectionStyle });
+  g.updatedAt = Date.now();
+  save(true);
+  if (view === 'scripts') renderScriptsPage();
+  if (openId === g.id) renderCardScriptMini(g);
+  toast('Adapted script to Vocalscroll format!');
+}
+
+function copyGameScript(g) {
+  const txt = (g && g.scriptText) ? g.scriptText.trim() : '';
+  if (!txt) { toast('No script saved for this game yet.'); return; }
+  navigator.clipboard.writeText(txt)
+    .then(() => toast(`Copied "${g.name}" script — ready to paste into Vocalscroll!`))
+    .catch(() => toast('Could not access clipboard'));
+}
+
+// Compact script viewer & Vocalscroll controls inside the Game Card Drawer
+function renderCardScriptMini(g) {
+  const box = $('dScriptMini');
+  if (!box || !g) return;
+  const text = String(g.scriptText || '');
+  const hasText = !!text.trim();
+  const stats = VS ? VS.analyzeScript(text, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
+  const previewHtml = hasText && VS ? VS.renderPreviewHtml(text, esc) : 'No local script imported yet. Link a Google Doc above and click <b>↻ Sync Doc</b>, or open the full <b>Scripts</b> tab to paste directly from Google Docs.';
+  const hasLink = !!(g.scriptUrl && g.scriptUrl.trim());
+
+  box.innerHTML = `
+    <div class="d-scr-mini-head">
+      <span class="d-scr-mini-lbl">Vocalscroll Script</span>
+      <span class="d-scr-mini-meta">${hasText ? `${stats.words.toLocaleString()} spoken words · ${stats.runtime} · ${stats.sections.length} acts` : 'Local copy not synced'}</span>
+    </div>
+    <div class="d-scr-viewer${hasText ? '' : ' empty'}">${previewHtml}</div>
+    <div class="d-scr-acts">
+      <button type="button" class="btn" id="dScrSyncBtn" ${scriptState.syncing || !hasLink ? 'disabled' : ''} title="Import from the linked Google Doc or local .txt/.md file">${scriptState.syncing ? 'Syncing…' : '↻ Sync Doc'}</button>
+      <button type="button" class="btn" id="dScrAdaptBtn" ${hasText ? '' : 'disabled'} title="Convert headings, {cues}, and (CHECK:) notes into Vocalscroll tags">⚡ Adapt</button>
+      <button type="button" class="btn primary" id="dScrCopyBtn" ${hasText ? '' : 'disabled'}>Copy for Vocalscroll</button>
+      <a class="btn" href="${VOCALSCROLL_URL}" target="_blank" rel="noopener" title="Open Vocalscroll Teleprompter">Open Vocalscroll ↗</a>
+      <button type="button" class="btn" id="dScrFullBtn" style="margin-left:auto">Open Scripts Tab ↗</button>
+    </div>`;
+
+  if ($('dScrSyncBtn')) $('dScrSyncBtn').onclick = () => importScriptForGame(g);
+  if ($('dScrAdaptBtn')) $('dScrAdaptBtn').onclick = () => adaptGameScript(g);
+  if ($('dScrCopyBtn')) $('dScrCopyBtn').onclick = () => copyGameScript(g);
+  if ($('dScrFullBtn')) $('dScrFullBtn').onclick = () => openScriptsPage(g.id);
+}
+
+// Full Top-Level SCRIPTS Studio
+function renderScriptsPage() {
+  const root = $('scriptsView');
+  if (!root) return;
+  let activeGame = scriptState.gameId ? findGame(scriptState.gameId) : null;
+  if (!activeGame && state.games.length) {
+    activeGame = state.games.find((g) => g.stage === 'Writing' || g.stage === 'Recording' || (g.scriptText && g.scriptText.trim())) || state.games.find((g) => !ARCHIVED.includes(g.stage)) || state.games[0];
+    scriptState.gameId = activeGame ? activeGame.id : '';
+  }
+
+  const lq = (scriptState.libQuery || '').trim().toLowerCase();
+  const stagePriority = ['Writing', 'Recording', 'Editing', 'Reviewing', 'Scheduled', 'Planned', 'Backlogged', 'Published', 'Shelved', 'Cancelled'];
+  const stageOrder = stagePriority.filter((id) => STAGES.some((s) => s.id === id));
+  const filteredGames = state.games.filter((g) => !lq || g.name.toLowerCase().includes(lq) || (g.stage || '').toLowerCase().includes(lq) || (g.part ? ('part ' + g.part).includes(lq) : false));
+
+  let libHtml = '';
+  stageOrder.forEach((stName) => {
+    const grp = filteredGames.filter((g) => g.stage === stName);
+    if (!grp.length) return;
+    const stObj = STAGES.find((s) => s.id === stName);
+    const col = stObj ? stObj.color : '#8b93a7';
+    const isCollapsed = !lq && scriptState.collapsedStages.has(stName);
+    libHtml += `<button type="button" class="th-group-lbl${isCollapsed ? ' collapsed' : ''}" data-scr-grp="${esc(stName)}" aria-expanded="${!isCollapsed}"><span class="th-group-dot" style="background:${col}"></span><span>${esc(stName)} (${grp.length})</span><span class="th-group-chev">▾</span></button>`;
+    if (isCollapsed) return;
+    libHtml += `<div class="th-lib-list">` + grp.map((g) => {
+      const hasScr = !!(g.scriptText && g.scriptText.trim());
+      const st = hasScr && VS ? VS.analyzeScript(g.scriptText, scriptState.wpm) : null;
+      const isOn = activeGame && activeGame.id === g.id;
+      const lbl = g.name + (g.part > 0 ? ` · P${g.part}` : '');
+      const covSrc = (g.icon && safeUrl(g.icon)) || (g.logo && safeUrl(g.logo)) || (g.banner && safeUrl(g.banner)) || '';
+      const covCls = 'pkg-lib-cover' + (g.icon && safeUrl(g.icon) ? ' is-icon' : (g.logo && safeUrl(g.logo) ? ' is-logo' : ''));
+      return `<button type="button" class="th-lib-item${isOn ? ' on' : ''}" data-scr-game="${esc(g.id)}">
+        <div class="${covCls}">${covSrc ? `<img src="${esc(covSrc)}" alt="" loading="lazy">` : esc((g.name || '?')[0].toUpperCase())}</div>
+        <div class="th-lib-meta">
+          <div class="th-lib-title" title="${esc(lbl)}">${esc(lbl)}</div>
+          <div class="th-lib-sub"><span class="pkg-dot${hasScr ? ' ok' : ''}">${hasScr ? `${st.words}w · ${st.runtime}` : 'no script'}</span>${g.scriptUrl ? '<span class="pkg-dot" style="margin-left:4px">doc</span>' : ''}</div>
+        </div>
+      </button>`;
+    }).join('') + '</div>';
+  });
+  if (!libHtml) libHtml = '<div class="muted small" style="padding:14px 4px;text-align:center">No games on your board yet.</div>';
+
+  let workHtml = '';
+  if (!activeGame) {
+    workHtml = `<div class="th-empty-page">
+      <h3 style="margin:0;font-family:'Orbitron',sans-serif">VOCALSCROLL SCRIPT STUDIO</h3>
+      <p>Add a game to your board to import Google Docs scripts, adapt them into Vocalscroll teleprompter syntax, and copy them with one click.</p>
+    </div>`;
+  } else {
+    const text = String(activeGame.scriptText || '');
+    const stats = VS ? VS.analyzeScript(text, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
+    const titleLbl = activeGame.name + (activeGame.part > 0 ? ` · Part ${activeGame.part}` : '');
+    const rundownHtml = stats.sections.length ? `<div class="scr-rundown"><span class="muted small" style="font-weight:700">ACTS:</span>${stats.sections.map((s, i) => `<button type="button" class="scr-sec-pill" data-vs-jump="${i}">${esc(s.title)}</button>`).join('')}</div>` : '';
+
+    workHtml = `<div class="scr-work">
+      <div class="scr-top-bar">
+        <div>
+          <div class="th-work-title">${esc(titleLbl)}</div>
+          <div class="scr-stats" style="margin-top:6px">
+            <span class="scr-stat-pill hi" id="scrRuntimePill">${esc(stats.runtime)}</span>
+            <span class="scr-stat-pill" id="scrWordsPill">${stats.words.toLocaleString()} spoken words</span>
+            <span class="scr-stat-pill" id="scrCuesPill">${stats.cueCount} cues</span>
+            <select id="scrWpmSel" class="col-sort" title="Reading speed (words per minute)">
+              <option value="130"${scriptState.wpm === 130 ? ' selected' : ''}>130 WPM (Slow)</option>
+              <option value="155"${scriptState.wpm === 155 ? ' selected' : ''}>155 WPM (Normal)</option>
+              <option value="175"${scriptState.wpm === 175 ? ' selected' : ''}>175 WPM (Fast)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin:0;gap:6px">
+          <div class="seg" role="tablist">
+            <button type="button" class="${scriptState.mode === 'split' ? 'on' : ''}" data-scr-mode="split">SPLIT</button>
+            <button type="button" class="${scriptState.mode === 'edit' ? 'on' : ''}" data-scr-mode="edit">EDIT</button>
+            <button type="button" class="${scriptState.mode === 'preview' ? 'on' : ''}" data-scr-mode="preview">TELEPROMPTER</button>
+          </div>
+          <a class="btn" href="${VOCALSCROLL_URL}" target="_blank" rel="noopener">Open Vocalscroll ↗</a>
+          <button type="button" class="btn primary" id="scrCopyBtn">Copy for Vocalscroll</button>
+          <button type="button" class="btn" id="scrOpenGameBtn">Open Card</button>
+        </div>
+      </div>
+
+      <div class="scr-src-bar">
+        <input id="scrDocUrl" class="field grow" value="${esc(activeGame.scriptUrl || '')}" placeholder="Paste Google Docs link (set to Anyone with link can view) or local .txt/.md path…" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn primary" id="scrSyncBtn" ${scriptState.syncing ? 'disabled' : ''}>${scriptState.syncing ? 'Syncing…' : '↻ Sync from Doc'}</button>
+        ${activeGame.scriptUrl && safeUrl(activeGame.scriptUrl) ? `<a class="btn" href="${esc(safeUrl(activeGame.scriptUrl))}" target="_blank" rel="noopener">Open Doc ↗</a>` : ''}
+        <button type="button" class="btn" id="scrAdaptBtn" title="Auto-convert ACT headings, {cues}, and (CHECK:) notes into Vocalscroll tags">⚡ Auto-Adapt</button>
+        <select id="scrSecStyle" class="col-sort" style="max-width:130px" title="Vocalscroll section marker style">
+          <option value="hash"${scriptState.sectionStyle === 'hash' ? ' selected' : ''}># Heading</option>
+          <option value="brackets"${scriptState.sectionStyle === 'brackets' ? ' selected' : ''}>[Section]</option>
+          <option value="double"${scriptState.sectionStyle === 'double' ? ' selected' : ''}>[[Section]]</option>
+        </select>
+      </div>
+
+      <div class="scr-fmt-bar">
+        <span class="muted small" style="margin-right:2px">Highlight text &amp; tag:</span>
+        <button type="button" class="scr-tag-btn y" data-vs-wrap="yellow">Yellow (Punchline)</button>
+        <button type="button" class="scr-tag-btn r" data-vs-wrap="red">Red (Check / Spicy)</button>
+        <button type="button" class="scr-tag-btn g" data-vs-wrap="gray">Gray {Cue}</button>
+        <button type="button" class="scr-tag-btn" data-vs-wrap="section"># Section</button>
+        <button type="button" class="scr-tag-btn" id="scrDlBtn" style="margin-left:auto" title="Download as .txt for Vocalscroll">⬇ Export .txt</button>
+      </div>
+
+      ${rundownHtml}
+
+      <div class="scr-split${scriptState.mode === 'split' ? '' : ' single'}">
+        ${scriptState.mode === 'preview' ? '' : `<div class="scr-pane">
+          <div class="scr-pane-lbl"><span>Vocalscroll Source</span><span class="muted small">Tip: Ctrl+V straight from Google Docs preserves headings &amp; colors!</span></div>
+          <textarea id="scrEditor" class="scr-editor" placeholder="# ACT 1: COLD OPEN&#10;&#10;Paste your script straight from Google Docs (Ctrl+V) or click ↻ Sync from Doc above…">${esc(text)}</textarea>
+        </div>`}
+        ${scriptState.mode === 'edit' ? '' : `<div class="scr-pane">
+          <div class="scr-pane-lbl"><span>Visual Teleprompter Preview</span><span class="muted small">Saved locally per game</span></div>
+          <div id="scrPreview" class="scr-preview">${text.trim() && VS ? VS.renderPreviewHtml(text, esc) : '<div class="muted" style="text-align:center;padding:40px 10px">Your colored teleprompter preview will appear here.</div>'}</div>
+        </div>`}
+      </div>
+    </div>`;
+  }
+
+  root.innerHTML = `<div class="th-page">
+    <aside class="th-lib">
+      <div class="th-lib-head">
+        <h3>Scripts (${state.games.length})</h3>
+      </div>
+      <input type="search" id="scrLibFilter" class="pkg-filter" value="${esc(scriptState.libQuery || '')}" placeholder="Filter videos…">
+      ${libHtml}
+    </aside>
+    <section class="th-work">${workHtml}</section>
+  </div>`;
+
+  // Wire sidebar
+  if ($('scrLibFilter')) {
+    $('scrLibFilter').oninput = (e) => {
+      const pos = e.target.selectionStart;
+      scriptState.libQuery = e.target.value;
+      renderScriptsPage();
+      const nf = $('scrLibFilter');
+      if (nf) { nf.focus(); try { nf.setSelectionRange(pos, pos); } catch (err) {} }
+    };
+  }
+  root.querySelectorAll('[data-scr-grp]').forEach((b) => {
+    b.onclick = () => {
+      const st = b.dataset.scrGrp;
+      if (scriptState.collapsedStages.has(st)) scriptState.collapsedStages.delete(st);
+      else scriptState.collapsedStages.add(st);
+      try { localStorage.setItem('chl_scr_collapsed', JSON.stringify([...scriptState.collapsedStages])); } catch (err) {}
+      renderScriptsPage();
+    };
+  });
+  root.querySelectorAll('[data-scr-game]').forEach((b) => {
+    b.onclick = () => { scriptState.gameId = b.dataset.scrGame; renderScriptsPage(); };
+  });
+  if (!activeGame) return;
+
+  // Wire studio controls
+  const updateLivePreview = () => {
+    const txt = activeGame.scriptText || '';
+    const st = VS ? VS.analyzeScript(txt, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
+    if ($('scrPreview') && VS) $('scrPreview').innerHTML = txt.trim() ? VS.renderPreviewHtml(txt, esc) : '<div class="muted" style="text-align:center;padding:40px 10px">Your colored teleprompter preview will appear here.</div>';
+    if ($('scrRuntimePill')) $('scrRuntimePill').textContent = st.runtime;
+    if ($('scrWordsPill')) $('scrWordsPill').textContent = `${st.words.toLocaleString()} spoken words`;
+    if ($('scrCuesPill')) $('scrCuesPill').textContent = `${st.cueCount} cues`;
+  };
+
+  if ($('scrDocUrl')) $('scrDocUrl').oninput = (e) => { activeGame.scriptUrl = e.target.value.trim(); activeGame.updatedAt = Date.now(); save(false); };
+  if ($('scrSyncBtn')) $('scrSyncBtn').onclick = () => importScriptForGame(activeGame);
+  if ($('scrAdaptBtn')) $('scrAdaptBtn').onclick = () => adaptGameScript(activeGame);
+  if ($('scrCopyBtn')) $('scrCopyBtn').onclick = () => copyGameScript(activeGame);
+  if ($('scrOpenGameBtn')) $('scrOpenGameBtn').onclick = () => openDetail(activeGame.id);
+  if ($('scrWpmSel')) $('scrWpmSel').onchange = (e) => {
+    scriptState.wpm = +e.target.value || 155;
+    try { localStorage.setItem('chl_vs_wpm', String(scriptState.wpm)); } catch (err) {}
+    updateLivePreview();
+  };
+  if ($('scrSecStyle')) $('scrSecStyle').onchange = (e) => {
+    scriptState.sectionStyle = e.target.value || 'hash';
+    try { localStorage.setItem('chl_vs_sec', scriptState.sectionStyle); } catch (err) {}
+  };
+  root.querySelectorAll('[data-scr-mode]').forEach((b) => {
+    b.onclick = () => { scriptState.mode = b.dataset.scrMode; renderScriptsPage(); };
+  });
+  root.querySelectorAll('[data-vs-jump]').forEach((b) => {
+    b.onclick = () => {
+      const target = root.querySelector(`[data-vs-sec="${b.dataset.vsJump}"]`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  });
+  if ($('scrDlBtn')) $('scrDlBtn').onclick = () => {
+    const txt = (activeGame.scriptText || '').trim();
+    if (!txt) { toast('No script to export yet.'); return; }
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(activeGame.name || 'script').replace(/[^a-z0-9_-]+/gi, '_')}_vocalscroll.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  };
+  if ($('scrEditor')) {
+    const ta = $('scrEditor');
+    ta.addEventListener('input', () => {
+      activeGame.scriptText = ta.value;
+      activeGame.updatedAt = Date.now();
+      save(false);
+      updateLivePreview();
+    });
+    // Smart Rich Paste directly from Google Docs (preserves headings & yellow/red/gray text colors!)
+    ta.addEventListener('paste', (ev) => {
+      if (!VS || !ev.clipboardData) return;
+      const html = ev.clipboardData.getData('text/html');
+      if (!html || !/<(h[1-4]|span|p|div|b|strong|font)\b/i.test(html)) return;
+      ev.preventDefault();
+      const converted = VS.htmlToVocalscroll(html, { sectionStyle: scriptState.sectionStyle });
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      ta.value = ta.value.slice(0, s) + converted + ta.value.slice(e);
+      ta.selectionStart = ta.selectionEnd = s + converted.length;
+      activeGame.scriptText = ta.value;
+      activeGame.updatedAt = Date.now();
+      save(false);
+      updateLivePreview();
+      toast('Pasted & converted rich formatting for Vocalscroll!');
+    });
+  }
+  root.querySelectorAll('[data-vs-wrap]').forEach((b) => {
+    b.onclick = () => {
+      const ta = $('scrEditor'); if (!ta) return;
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      const sel = ta.value.slice(s, e) || 'text';
+      const kind = b.dataset.vsWrap;
+      let rep = sel;
+      if (kind === 'section') rep = VS ? VS.formatSection(sel, scriptState.sectionStyle) : `# ${sel}`;
+      else if (kind === 'gray') rep = `[color=gray]${sel.startsWith('{') ? sel : '{' + sel + '}'}[/color]`;
+      else rep = `[color=${kind}]${sel}[/color]`;
+      ta.value = ta.value.slice(0, s) + rep + ta.value.slice(e);
+      ta.focus();
+      ta.selectionStart = s; ta.selectionEnd = s + rep.length;
+      activeGame.scriptText = ta.value;
+      activeGame.updatedAt = Date.now();
+      save(false);
+      updateLivePreview();
+    };
+  });
+  syncDiscordPresence();
+}

@@ -296,7 +296,7 @@ function startServer(opts) {
 
       // ----- settings (the secret is write-only) -----
       if (p === '/api/settings') {
-        const VALID_START = ['home', 'board', 'calendar', 'stats', 'journal', 'thumbnail', 'radar', 'hitlist'];
+        const VALID_START = ['home', 'board', 'calendar', 'stats', 'journal', 'scripts', 'thumbnail', 'radar', 'hitlist'];
         if (req.method === 'GET') {
           const s = getSettings();
           return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', fontPreset: ['default', 'modern', 'tactical', 'editorial', 'arcade', 'mono'].includes(s.fontPreset) ? s.fontPreset : 'default', customFonts: (s.customFonts && typeof s.customFonts === 'object') ? s.customFonts : {}, discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
@@ -460,6 +460,40 @@ function startServer(opts) {
         ]);
         if (g.coverId && !cover) d.warnings.push('Cover image could not be downloaded.');
         return sendJson(res, 200, { game: { ...g, cover, banner }, ttb: d.ttb, warnings: d.warnings });
+      }
+
+      // ----- Script Import (Google Docs HTML export & local .txt/.md script files) -----
+      if (p === '/api/script/gdoc' && req.method === 'GET') {
+        const rawUrl = (url.searchParams.get('url') || '').trim();
+        const m = /docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]{10,120})/i.exec(rawUrl);
+        if (!m) return sendJson(res, 400, { error: 'Not a valid Google Docs link (expected docs.google.com/document/d/...).' });
+        const docId = m[1];
+        try {
+          const r = await fetch(`https://docs.google.com/document/d/${encodeURIComponent(docId)}/export?format=html`, {
+            headers: { 'User-Agent': 'CriticalHitStudio/3.0' },
+            redirect: 'follow'
+          });
+          const body = await r.text();
+          if (!r.ok || /accounts\.google\.com\/ServiceLogin|Sign in - Google Accounts/i.test(body)) {
+            return sendJson(res, 403, { error: 'This Google Doc is private. Either set Share → "Anyone with the link can view", or copy from Google Docs and paste (Ctrl+V) directly into the Script editor — headings & colors are preserved!' });
+          }
+          return sendJson(res, 200, { docId, html: body });
+        } catch (e) {
+          return sendJson(res, 502, { error: 'Could not reach Google Docs: ' + e.message });
+        }
+      }
+      if (p === '/api/script/local' && req.method === 'GET') {
+        const filePath = (url.searchParams.get('path') || '').trim();
+        if (!filePath || !/\.(txt|md|markdown)$/i.test(filePath)) {
+          return sendJson(res, 400, { error: 'Only local .txt or .md script files can be imported directly.' });
+        }
+        try {
+          const st = fs.statSync(filePath);
+          if (!st.isFile() || st.size > 2 * 1024 * 1024) return sendJson(res, 400, { error: 'Script file is missing or larger than 2 MB.' });
+          return sendJson(res, 200, { text: fs.readFileSync(filePath, 'utf8') });
+        } catch (e) {
+          return sendJson(res, 404, { error: 'Could not read local script file: ' + e.message });
+        }
       }
 
       // ----- Multi-Source Auto-Discovery & Watchlist Date Refresh -----

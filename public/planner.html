@@ -26,6 +26,7 @@
   <script src="/tier.js"></script>
   <script src="/awards.js"></script>
   <script src="/plan.js"></script>
+  <script src="/vocalscroll.js"></script>
   <script src="/cloud.js"></script>
   <script src="/changelog.js"></script>
   <script src="/planner.js" defer></script>
@@ -38,6 +39,7 @@
       <button class="snav-item vt" data-view="calendar" role="tab">CALENDAR</button>
       <button class="snav-item vt" data-view="stats" role="tab">STATS</button>
       <button class="snav-item vt" data-view="journal" role="tab">JOURNAL</button>
+      <button class="snav-item vt" data-view="scripts" role="tab">SCRIPTS</button>
       <button class="snav-item vt" data-view="thumbnail" role="tab">PACKAGING</button>
       <button class="snav-item vt" data-view="radar" role="tab">RADAR</button>
       <a class="snav-item {{HITLIST_HIDE}}" id="navHitList" href="/hitlist">HIT LIST</a>
@@ -71,6 +73,7 @@
     <div id="calView" class="view-pane hidden"></div>
     <div id="statsView" class="view-pane hidden"></div>
     <div id="journalView" class="view-pane hidden"></div>
+    <div id="scriptsView" class="view-pane hidden"></div>
     <div id="thumbView" class="view-pane hidden"></div>
     <div id="radarView" class="view-pane hidden"></div>
     <div id="emptyState" class="empty hidden">
@@ -139,6 +142,7 @@
               <button id="dScriptPick" class="btn hidden" type="button">Browse…</button>
               <a id="dScriptOpen" class="btn primary" target="_blank" rel="noopener">OPEN SCRIPT ↗</a>
             </div>
+            <div class="g-full d-scr-mini" id="dScriptMini"></div>
             <div class="g-full launch-row">
               <label class="grow">Project / footage folder <small>(opens in Explorer from the card)</small><input id="dFolder" class="field" placeholder="Full path to your recordings or edit folder" autocomplete="off" spellcheck="false"></label>
               <button id="dFolderPick" class="btn hidden" type="button">Browse…</button>
@@ -353,6 +357,7 @@
                     <option value="calendar">Calendar</option>
                     <option value="stats">Stats</option>
                     <option value="journal">Journal</option>
+                    <option value="scripts">Scripts (Vocalscroll Studio)</option>
                     <option value="thumbnail">Packaging (Thumbnails &amp; Descriptions)</option>
                     <option value="radar">Radar</option>
                     <option value="hitlist">Critical Hit List</option>

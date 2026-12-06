@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.0.0',
+      title: 'Vocalscroll Script Studio & In-Card Script Viewer',
+      items: [
+        'Added a dedicated top-level SCRIPTS tab — a full Vocalscroll Teleprompter Script Studio with collapsible video sidebar, Split / Edit / Teleprompter Preview modes, clickable Act rundown navigation, spoken word count & estimated read time (excluding edit cues), and Discord Rich Presence support.',
+        'Added direct Google Docs script syncing (↻ Sync from Doc) plus Smart Rich Paste (Ctrl+V directly from Google Docs) that automatically converts headings into # Section markers, {CLIP}/{SFX}/{X} cues into [color=gray]...[/color], yellow highlights into [color=yellow]...[/color], and red warnings/(CHECK:) notes into [color=red]...[/color].',
+        'Added a compact Vocalscroll Script mini-viewer right inside every game card drawer with Sync Doc, Adapt, Copy for Vocalscroll, Open Vocalscroll ↗, and Open Scripts Tab ↗ — all saved locally per game.'
+      ]
+    },
+    {
       version: '2.9.3',
       title: 'Ownership & Hype Alignment Fix, Xbone Rename & Custom Font Styles',
       items: [

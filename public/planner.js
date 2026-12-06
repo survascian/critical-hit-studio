@@ -2242,6 +2242,9 @@ function openSettings(tab) {
   $('setShowHitList').checked = appSettings.showHitList !== false;
   $('setUseScores').checked = !!appSettings.useScores;
   renderFontSettings();
+  if ($('setVsApp')) $('setVsApp').value = appSettings.vocalscrollAppPath || '';
+  if ($('setVsUrl')) $('setVsUrl').value = appSettings.vocalscrollUrl || 'https://vocalscroll.com';
+  if ($('setVsAppPick')) $('setVsAppPick').classList.toggle('hidden', !window.chlDesktop);
   if ($('setDiscordOn')) $('setDiscordOn').checked = !!appSettings.discordRpcEnabled;
   if ($('setDiscordShowGame')) $('setDiscordShowGame').checked = appSettings.discordRpcShowGame !== false;
   if ($('setDiscordArtMode')) $('setDiscordArtMode').value = appSettings.discordRpcArtMode || 'icon';
@@ -4832,14 +4835,13 @@ function renderPickNext() {
 if ($('pickNextBtn')) $('pickNextBtn').onclick = openPickNext;
 if ($('bulkToggle')) $('bulkToggle').onclick = () => setBulkMode(!bulkMode);
 
-// ------------------------------------------------------------------ v3.0.0: Top-Level SCRIPTS Studio & Compact Card Vocalscroll Viewer
+// ------------------------------------------------------------------ v3.0.1: Top-Level SCRIPTS Studio & Compact Card Vocalscroll Viewer
 const VS = typeof CHL_VOCALSCROLL !== 'undefined' ? CHL_VOCALSCROLL : null;
-const VOCALSCROLL_URL = 'https://vocalscroll.com';
+const vocalscrollWebUrl = () => (appSettings && appSettings.vocalscrollUrl && safeUrl(appSettings.vocalscrollUrl)) || 'https://vocalscroll.com';
 const scriptState = {
   gameId: '',
   libQuery: '',
   mode: 'split', // split | edit | preview
-  sectionStyle: (() => { try { const v = localStorage.getItem('chl_vs_sec'); return ['hash', 'brackets', 'double'].includes(v) ? v : 'hash'; } catch (e) { return 'hash'; } })(),
   wpm: (() => { try { const v = +localStorage.getItem('chl_vs_wpm'); return [130, 155, 175].includes(v) ? v : 155; } catch (e) { return 155; } })(),
   syncing: false,
   collapsedStages: (() => { try { const a = JSON.parse(localStorage.getItem('chl_scr_collapsed') || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); } })()
@@ -4853,6 +4855,50 @@ function openScriptsPage(gameId) {
   renderBoard();
 }
 
+async function launchVocalscrollApp() {
+  const target = (appSettings && appSettings.vocalscrollAppPath) ? appSettings.vocalscrollAppPath.trim() : '';
+  if (!window.chlDesktop || !window.chlDesktop.launch) {
+    window.open(vocalscrollWebUrl(), '_blank', 'noopener');
+    return;
+  }
+  if (!target) {
+    if (window.chlDesktop.pickLauncher) {
+      const picked = await window.chlDesktop.pickLauncher();
+      if (!picked) return;
+      await putJson('/api/settings', { vocalscrollAppPath: picked });
+      await loadSettings();
+      const res = await window.chlDesktop.launch(picked);
+      if (res && res.error) toast(res.error);
+      else toast('Saved Vocalscroll app shortcut & launched!');
+      return;
+    }
+    toast('Set your Vocalscroll shortcut path in Settings → Workflow first.');
+    return;
+  }
+  const res = await window.chlDesktop.launch(target);
+  if (res && res.error) toast('Could not launch Vocalscroll app: ' + res.error);
+}
+
+if ($('setVsAppPick')) {
+  $('setVsAppPick').onclick = async () => {
+    if (!window.chlDesktop || !window.chlDesktop.pickLauncher) return;
+    const p = await window.chlDesktop.pickLauncher();
+    if (p && $('setVsApp')) $('setVsApp').value = p;
+  };
+}
+if ($('vsSaveBtn')) {
+  $('vsSaveBtn').onclick = async () => {
+    try {
+      await putJson('/api/settings', {
+        vocalscrollAppPath: ($('setVsApp') && $('setVsApp').value.trim()) || '',
+        vocalscrollUrl: ($('setVsUrl') && $('setVsUrl').value.trim()) || 'https://vocalscroll.com'
+      });
+      await loadSettings();
+      toast('Vocalscroll launch settings saved');
+    } catch (e) { toast(e.message); }
+  };
+}
+
 async function importScriptForGame(g) {
   if (!g) return false;
   const src = String(g.scriptUrl || '').trim();
@@ -4861,21 +4907,21 @@ async function importScriptForGame(g) {
   if (view === 'scripts') renderScriptsPage();
   if (openId === g.id) renderCardScriptMini(g);
   try {
-    let adapted = '';
+    let imported = '';
     if (/docs\.google\.com\/document\/d\//i.test(src)) {
       const r = await api('/api/script/gdoc?url=' + encodeURIComponent(src));
-      adapted = VS ? VS.htmlToVocalscroll(r.html, { sectionStyle: scriptState.sectionStyle }) : r.html;
+      imported = r.text || '';
     } else if (/^https?:\/\//i.test(src)) {
-      throw new Error('Only Google Docs links or local .txt/.md files can be imported directly. You can also copy & paste (Ctrl+V) straight into the script editor!');
+      throw new Error('Only Google Docs links or local .txt/.md files can be imported directly. You can also paste your script straight into the editor.');
     } else {
       const r = await api('/api/script/local?path=' + encodeURIComponent(src));
-      adapted = VS ? VS.adaptPlainToVocalscroll(r.text, { sectionStyle: scriptState.sectionStyle }) : r.text;
+      imported = r.text || '';
     }
-    g.scriptText = adapted;
+    g.scriptText = imported.trim();
     g.scriptSyncedAt = Date.now();
     g.updatedAt = Date.now();
     save(true);
-    toast(`Imported & adapted script for "${g.name}"!`);
+    toast(`Imported script for "${g.name}"!`);
     return true;
   } catch (e) {
     toast(e.message || 'Could not import script', null, 8000);
@@ -4887,15 +4933,21 @@ async function importScriptForGame(g) {
   }
 }
 
-function adaptGameScript(g) {
-  if (!g || !VS) return;
-  if (!(g.scriptText || '').trim()) { toast('Import or paste a script first.'); return; }
-  g.scriptText = VS.adaptPlainToVocalscroll(g.scriptText, { sectionStyle: scriptState.sectionStyle });
-  g.updatedAt = Date.now();
-  save(true);
-  if (view === 'scripts') renderScriptsPage();
-  if (openId === g.id) renderCardScriptMini(g);
-  toast('Adapted script to Vocalscroll format!');
+function copyAiPromptForGame(g) {
+  const txt = (g && g.scriptText) ? g.scriptText.trim() : '';
+  if (!txt) { toast('Import or paste your draft script first.'); return; }
+  const prompt = `Format the following YouTube script for the Vocalscroll teleprompter app using these exact rules:
+1. Mark major acts/sections with "# ACT X: SECTION TITLE" on their own lines.
+2. Wrap all visual/editing/SFX cues (e.g. {CLIP: ...}, {SFX: ...}, {X}, {EDIT: ...}) in [color=gray]...[/color].
+3. Wrap key punchlines or high-emphasis delivery lines in [color=yellow]...[/color].
+4. Wrap spicy/caution lines or fact-check notes in [color=red]...[/color].
+5. Keep all spoken words intact — return ONLY the formatted script ready to paste into Vocalscroll.
+
+---
+${txt}`;
+  navigator.clipboard.writeText(prompt)
+    .then(() => toast('Copied AI formatting prompt + script — paste into Gemini/Claude, then paste the result back here!'))
+    .catch(() => toast('Could not access clipboard'));
 }
 
 function copyGameScript(g) {
@@ -4913,26 +4965,28 @@ function renderCardScriptMini(g) {
   const text = String(g.scriptText || '');
   const hasText = !!text.trim();
   const stats = VS ? VS.analyzeScript(text, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
-  const previewHtml = hasText && VS ? VS.renderPreviewHtml(text, esc) : 'No local script imported yet. Link a Google Doc above and click <b>↻ Sync Doc</b>, or open the full <b>Scripts</b> tab to paste directly from Google Docs.';
+  const previewHtml = hasText && VS ? VS.renderPreviewHtml(text, esc) : 'No local script saved yet. Link a Google Doc above and click <b>↻ Sync Doc</b>, or open the <b>Scripts</b> tab to paste your Vocalscroll-ready script.';
   const hasLink = !!(g.scriptUrl && g.scriptUrl.trim());
+  const webUrl = vocalscrollWebUrl();
+  const hasApp = !!(appSettings && appSettings.vocalscrollAppPath);
 
   box.innerHTML = `
     <div class="d-scr-mini-head">
       <span class="d-scr-mini-lbl">Vocalscroll Script</span>
-      <span class="d-scr-mini-meta">${hasText ? `${stats.words.toLocaleString()} spoken words · ${stats.runtime} · ${stats.sections.length} acts` : 'Local copy not synced'}</span>
+      <span class="d-scr-mini-meta">${hasText ? `${stats.words.toLocaleString()} spoken words · ${stats.runtime} · ${stats.sections.length} acts` : 'No local script yet'}</span>
     </div>
     <div class="d-scr-viewer${hasText ? '' : ' empty'}">${previewHtml}</div>
     <div class="d-scr-acts">
-      <button type="button" class="btn" id="dScrSyncBtn" ${scriptState.syncing || !hasLink ? 'disabled' : ''} title="Import from the linked Google Doc or local .txt/.md file">${scriptState.syncing ? 'Syncing…' : '↻ Sync Doc'}</button>
-      <button type="button" class="btn" id="dScrAdaptBtn" ${hasText ? '' : 'disabled'} title="Convert headings, {cues}, and (CHECK:) notes into Vocalscroll tags">⚡ Adapt</button>
+      <button type="button" class="btn" id="dScrSyncBtn" ${scriptState.syncing || !hasLink ? 'disabled' : ''} title="Import plain text from the linked Google Doc or local .txt/.md file">${scriptState.syncing ? 'Syncing…' : '↻ Sync Doc'}</button>
       <button type="button" class="btn primary" id="dScrCopyBtn" ${hasText ? '' : 'disabled'}>Copy for Vocalscroll</button>
-      <a class="btn" href="${VOCALSCROLL_URL}" target="_blank" rel="noopener" title="Open Vocalscroll Teleprompter">Open Vocalscroll ↗</a>
+      ${window.chlDesktop ? `<button type="button" class="btn" id="dScrAppBtn" title="${hasApp ? 'Launch Vocalscroll desktop shortcut' : 'Pick your Vocalscroll desktop shortcut (.lnk / .exe)'}">▶ Vocalscroll App</button>` : ''}
+      <a class="btn" href="${esc(webUrl)}" target="_blank" rel="noopener" title="Open Vocalscroll website">Vocalscroll Web ↗</a>
       <button type="button" class="btn" id="dScrFullBtn" style="margin-left:auto">Open Scripts Tab ↗</button>
     </div>`;
 
   if ($('dScrSyncBtn')) $('dScrSyncBtn').onclick = () => importScriptForGame(g);
-  if ($('dScrAdaptBtn')) $('dScrAdaptBtn').onclick = () => adaptGameScript(g);
   if ($('dScrCopyBtn')) $('dScrCopyBtn').onclick = () => copyGameScript(g);
+  if ($('dScrAppBtn')) $('dScrAppBtn').onclick = () => launchVocalscrollApp();
   if ($('dScrFullBtn')) $('dScrFullBtn').onclick = () => openScriptsPage(g.id);
 }
 
@@ -4978,11 +5032,14 @@ function renderScriptsPage() {
   });
   if (!libHtml) libHtml = '<div class="muted small" style="padding:14px 4px;text-align:center">No games on your board yet.</div>';
 
+  const webUrl = vocalscrollWebUrl();
+  const hasApp = !!(appSettings && appSettings.vocalscrollAppPath);
+
   let workHtml = '';
   if (!activeGame) {
     workHtml = `<div class="th-empty-page">
       <h3 style="margin:0;font-family:'Orbitron',sans-serif">VOCALSCROLL SCRIPT STUDIO</h3>
-      <p>Add a game to your board to import Google Docs scripts, adapt them into Vocalscroll teleprompter syntax, and copy them with one click.</p>
+      <p>Add a game to your board to import Google Docs scripts, store Vocalscroll-formatted teleprompter scripts locally, and launch Vocalscroll with one click.</p>
     </div>`;
   } else {
     const text = String(activeGame.scriptText || '');
@@ -5011,28 +5068,25 @@ function renderScriptsPage() {
             <button type="button" class="${scriptState.mode === 'edit' ? 'on' : ''}" data-scr-mode="edit">EDIT</button>
             <button type="button" class="${scriptState.mode === 'preview' ? 'on' : ''}" data-scr-mode="preview">TELEPROMPTER</button>
           </div>
-          <a class="btn" href="${VOCALSCROLL_URL}" target="_blank" rel="noopener">Open Vocalscroll ↗</a>
+          ${window.chlDesktop ? `<button type="button" class="btn" id="scrAppBtn" title="${hasApp ? 'Launch Vocalscroll desktop shortcut' : 'Pick your Vocalscroll desktop shortcut (.lnk / .exe)'}">▶ Vocalscroll App</button>` : ''}
+          <a class="btn" href="${esc(webUrl)}" target="_blank" rel="noopener">Vocalscroll Web ↗</a>
           <button type="button" class="btn primary" id="scrCopyBtn">Copy for Vocalscroll</button>
           <button type="button" class="btn" id="scrOpenGameBtn">Open Card</button>
         </div>
       </div>
 
       <div class="scr-src-bar">
-        <input id="scrDocUrl" class="field grow" value="${esc(activeGame.scriptUrl || '')}" placeholder="Paste Google Docs link (set to Anyone with link can view) or local .txt/.md path…" autocomplete="off" spellcheck="false">
+        <input id="scrDocUrl" class="field grow" value="${esc(activeGame.scriptUrl || '')}" placeholder="Paste Google Docs link (Anyone with link can view) or local .txt/.md path…" autocomplete="off" spellcheck="false">
         <button type="button" class="btn primary" id="scrSyncBtn" ${scriptState.syncing ? 'disabled' : ''}>${scriptState.syncing ? 'Syncing…' : '↻ Sync from Doc'}</button>
         ${activeGame.scriptUrl && safeUrl(activeGame.scriptUrl) ? `<a class="btn" href="${esc(safeUrl(activeGame.scriptUrl))}" target="_blank" rel="noopener">Open Doc ↗</a>` : ''}
-        <button type="button" class="btn" id="scrAdaptBtn" title="Auto-convert ACT headings, {cues}, and (CHECK:) notes into Vocalscroll tags">⚡ Auto-Adapt</button>
-        <select id="scrSecStyle" class="col-sort" style="max-width:130px" title="Vocalscroll section marker style">
-          <option value="hash"${scriptState.sectionStyle === 'hash' ? ' selected' : ''}># Heading</option>
-          <option value="brackets"${scriptState.sectionStyle === 'brackets' ? ' selected' : ''}>[Section]</option>
-          <option value="double"${scriptState.sectionStyle === 'double' ? ' selected' : ''}>[[Section]]</option>
-        </select>
+        <button type="button" class="btn" id="scrAiPromptBtn" title="Copy a ready-to-paste AI prompt + your script so Gemini/Claude can format it for Vocalscroll">🤖 Copy AI Prompt</button>
+        ${window.chlDesktop ? `<button type="button" class="btn" id="scrSetAppBtn" title="Configure your Vocalscroll desktop shortcut or web URL">⚙ Shortcut</button>` : ''}
       </div>
 
       <div class="scr-fmt-bar">
-        <span class="muted small" style="margin-right:2px">Highlight text &amp; tag:</span>
-        <button type="button" class="scr-tag-btn y" data-vs-wrap="yellow">Yellow (Punchline)</button>
-        <button type="button" class="scr-tag-btn r" data-vs-wrap="red">Red (Check / Spicy)</button>
+        <span class="muted small" style="margin-right:2px">Manual tag:</span>
+        <button type="button" class="scr-tag-btn y" data-vs-wrap="yellow">Yellow</button>
+        <button type="button" class="scr-tag-btn r" data-vs-wrap="red">Red</button>
         <button type="button" class="scr-tag-btn g" data-vs-wrap="gray">Gray {Cue}</button>
         <button type="button" class="scr-tag-btn" data-vs-wrap="section"># Section</button>
         <button type="button" class="scr-tag-btn" id="scrDlBtn" style="margin-left:auto" title="Download as .txt for Vocalscroll">⬇ Export .txt</button>
@@ -5042,11 +5096,11 @@ function renderScriptsPage() {
 
       <div class="scr-split${scriptState.mode === 'split' ? '' : ' single'}">
         ${scriptState.mode === 'preview' ? '' : `<div class="scr-pane">
-          <div class="scr-pane-lbl"><span>Vocalscroll Source</span><span class="muted small">Tip: Ctrl+V straight from Google Docs preserves headings &amp; colors!</span></div>
-          <textarea id="scrEditor" class="scr-editor" placeholder="# ACT 1: COLD OPEN&#10;&#10;Paste your script straight from Google Docs (Ctrl+V) or click ↻ Sync from Doc above…">${esc(text)}</textarea>
+          <div class="scr-pane-lbl"><span>Script / Vocalscroll Text</span><span class="muted small">Paste your AI-formatted Vocalscroll script directly here</span></div>
+          <textarea id="scrEditor" class="scr-editor" placeholder="# ACT 1: COLD OPEN&#10;&#10;Click ↻ Sync from Doc to import your draft, or paste your Vocalscroll-ready script here…">${esc(text)}</textarea>
         </div>`}
         ${scriptState.mode === 'edit' ? '' : `<div class="scr-pane">
-          <div class="scr-pane-lbl"><span>Visual Teleprompter Preview</span><span class="muted small">Saved locally per game</span></div>
+          <div class="scr-pane-lbl"><span>Teleprompter Preview</span><span class="muted small">Renders # sections &amp; [color=…] tags live · saved locally</span></div>
           <div id="scrPreview" class="scr-preview">${text.trim() && VS ? VS.renderPreviewHtml(text, esc) : '<div class="muted" style="text-align:center;padding:40px 10px">Your colored teleprompter preview will appear here.</div>'}</div>
         </div>`}
       </div>
@@ -5100,17 +5154,15 @@ function renderScriptsPage() {
 
   if ($('scrDocUrl')) $('scrDocUrl').oninput = (e) => { activeGame.scriptUrl = e.target.value.trim(); activeGame.updatedAt = Date.now(); save(false); };
   if ($('scrSyncBtn')) $('scrSyncBtn').onclick = () => importScriptForGame(activeGame);
-  if ($('scrAdaptBtn')) $('scrAdaptBtn').onclick = () => adaptGameScript(activeGame);
+  if ($('scrAiPromptBtn')) $('scrAiPromptBtn').onclick = () => copyAiPromptForGame(activeGame);
+  if ($('scrAppBtn')) $('scrAppBtn').onclick = () => launchVocalscrollApp();
+  if ($('scrSetAppBtn')) $('scrSetAppBtn').onclick = () => openSettings('workflow');
   if ($('scrCopyBtn')) $('scrCopyBtn').onclick = () => copyGameScript(activeGame);
   if ($('scrOpenGameBtn')) $('scrOpenGameBtn').onclick = () => openDetail(activeGame.id);
   if ($('scrWpmSel')) $('scrWpmSel').onchange = (e) => {
     scriptState.wpm = +e.target.value || 155;
     try { localStorage.setItem('chl_vs_wpm', String(scriptState.wpm)); } catch (err) {}
     updateLivePreview();
-  };
-  if ($('scrSecStyle')) $('scrSecStyle').onchange = (e) => {
-    scriptState.sectionStyle = e.target.value || 'hash';
-    try { localStorage.setItem('chl_vs_sec', scriptState.sectionStyle); } catch (err) {}
   };
   root.querySelectorAll('[data-scr-mode]').forEach((b) => {
     b.onclick = () => { scriptState.mode = b.dataset.scrMode; renderScriptsPage(); };
@@ -5139,22 +5191,6 @@ function renderScriptsPage() {
       save(false);
       updateLivePreview();
     });
-    // Smart Rich Paste directly from Google Docs (preserves headings & yellow/red/gray text colors!)
-    ta.addEventListener('paste', (ev) => {
-      if (!VS || !ev.clipboardData) return;
-      const html = ev.clipboardData.getData('text/html');
-      if (!html || !/<(h[1-4]|span|p|div|b|strong|font)\b/i.test(html)) return;
-      ev.preventDefault();
-      const converted = VS.htmlToVocalscroll(html, { sectionStyle: scriptState.sectionStyle });
-      const s = ta.selectionStart, e = ta.selectionEnd;
-      ta.value = ta.value.slice(0, s) + converted + ta.value.slice(e);
-      ta.selectionStart = ta.selectionEnd = s + converted.length;
-      activeGame.scriptText = ta.value;
-      activeGame.updatedAt = Date.now();
-      save(false);
-      updateLivePreview();
-      toast('Pasted & converted rich formatting for Vocalscroll!');
-    });
   }
   root.querySelectorAll('[data-vs-wrap]').forEach((b) => {
     b.onclick = () => {
@@ -5163,7 +5199,7 @@ function renderScriptsPage() {
       const sel = ta.value.slice(s, e) || 'text';
       const kind = b.dataset.vsWrap;
       let rep = sel;
-      if (kind === 'section') rep = VS ? VS.formatSection(sel, scriptState.sectionStyle) : `# ${sel}`;
+      if (kind === 'section') rep = `# ${sel.replace(/^#+\s*/, '')}`;
       else if (kind === 'gray') rep = `[color=gray]${sel.startsWith('{') ? sel : '{' + sel + '}'}[/color]`;
       else rep = `[color=${kind}]${sel}[/color]`;
       ta.value = ta.value.slice(0, s) + rep + ta.value.slice(e);

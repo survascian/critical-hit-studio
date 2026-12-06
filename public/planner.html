@@ -425,6 +425,18 @@
               <label class="inline-check"><input type="checkbox" id="cadShowBuffer"> Show the video buffer bar under the top bar</label>
             </section>
             <section class="set-sec">
+              <h4>Vocalscroll Teleprompter</h4>
+              <p class="muted small">Configure both ways to launch Vocalscroll from the Scripts tab and game cards: a local PC app/PWA shortcut (<code>.lnk</code> / <code>.exe</code>) and the website link.</p>
+              <div class="launch-row" style="margin-bottom:8px">
+                <label class="grow">Desktop app / PWA shortcut path <small>(optional — Edge/Chrome downloaded Vocalscroll shortcut)</small><input id="setVsApp" class="field" placeholder="e.g. C:\Users\...\Desktop\Vocalscroll.lnk" autocomplete="off" spellcheck="false"></label>
+                <button id="setVsAppPick" class="btn hidden" type="button">Browse…</button>
+              </div>
+              <div class="row">
+                <label class="grow">Website URL<input id="setVsUrl" class="field" placeholder="https://vocalscroll.com" autocomplete="off" spellcheck="false"></label>
+                <button id="vsSaveBtn" class="btn primary" type="button" style="align-self:flex-end">SAVE</button>
+              </div>
+            </section>
+            <section class="set-sec">
               <h4>Stage checklists</h4>
               <p class="muted small">The to-do list each game gets when it enters a stage (one item per line). Existing cards keep their current lists.</p>
               <div id="tplBox" class="tpl-box"></div>

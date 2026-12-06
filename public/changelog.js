@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.0.1',
+      title: 'Clean Script Import, AI Prompt Helper & Dual Vocalscroll Launcher',
+      items: [
+        'Removed automatic rule-based script adaptation so Google Docs imports and pasted AI-formatted Vocalscroll scripts stay completely untouched while still rendering live in the colored Teleprompter Preview.',
+        'Added a one-click 🤖 Copy AI Prompt button in the Scripts tab to copy your draft + Vocalscroll formatting instructions straight to Gemini/Claude.',
+        'Added dual Vocalscroll launch options everywhere (Scripts tab & Game Card): ▶ Vocalscroll App (launches your local PC/PWA .lnk or .exe shortcut, configurable in Settings → Workflow) alongside Vocalscroll Web ↗.'
+      ]
+    },
+    {
       version: '3.0.0',
       title: 'Vocalscroll Script Studio & In-Card Script Viewer',
       items: [

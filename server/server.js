@@ -299,7 +299,7 @@ function startServer(opts) {
         const VALID_START = ['home', 'board', 'calendar', 'stats', 'journal', 'scripts', 'thumbnail', 'radar', 'hitlist'];
         if (req.method === 'GET') {
           const s = getSettings();
-          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', fontPreset: ['default', 'modern', 'tactical', 'editorial', 'arcade', 'mono'].includes(s.fontPreset) ? s.fontPreset : 'default', customFonts: (s.customFonts && typeof s.customFonts === 'object') ? s.customFonts : {}, discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
+          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', fontPreset: ['default', 'modern', 'tactical', 'editorial', 'arcade', 'mono'].includes(s.fontPreset) ? s.fontPreset : 'default', customFonts: (s.customFonts && typeof s.customFonts === 'object') ? s.customFonts : {}, vocalscrollAppPath: s.vocalscrollAppPath || '', vocalscrollUrl: s.vocalscrollUrl || 'https://vocalscroll.com', discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
         }
         if (req.method === 'PUT') {
           const b = JSON.parse((await readBody(req, 100 * 1024)).toString('utf8'));
@@ -340,6 +340,11 @@ function startServer(opts) {
               if (VALID_F.includes(v) && v) nextF[k] = v;
             });
             s.customFonts = nextF;
+          }
+          if (typeof b.vocalscrollAppPath === 'string') s.vocalscrollAppPath = b.vocalscrollAppPath.trim().slice(0, 500);
+          if (typeof b.vocalscrollUrl === 'string') {
+            const vu = b.vocalscrollUrl.trim().slice(0, 300);
+            s.vocalscrollUrl = (!vu || /^https?:\/\//i.test(vu)) ? (vu || 'https://vocalscroll.com') : s.vocalscrollUrl;
           }
           if (typeof b.discordRpcEnabled === 'boolean') s.discordRpcEnabled = b.discordRpcEnabled;
           if (typeof b.discordRpcShowGame === 'boolean') s.discordRpcShowGame = b.discordRpcShowGame;
@@ -462,22 +467,22 @@ function startServer(opts) {
         return sendJson(res, 200, { game: { ...g, cover, banner }, ttb: d.ttb, warnings: d.warnings });
       }
 
-      // ----- Script Import (Google Docs HTML export & local .txt/.md script files) -----
+      // ----- Script Import (Google Docs plain-text export & local .txt/.md script files) -----
       if (p === '/api/script/gdoc' && req.method === 'GET') {
         const rawUrl = (url.searchParams.get('url') || '').trim();
         const m = /docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]{10,120})/i.exec(rawUrl);
         if (!m) return sendJson(res, 400, { error: 'Not a valid Google Docs link (expected docs.google.com/document/d/...).' });
         const docId = m[1];
         try {
-          const r = await fetch(`https://docs.google.com/document/d/${encodeURIComponent(docId)}/export?format=html`, {
+          const r = await fetch(`https://docs.google.com/document/d/${encodeURIComponent(docId)}/export?format=txt`, {
             headers: { 'User-Agent': 'CriticalHitStudio/3.0' },
             redirect: 'follow'
           });
           const body = await r.text();
-          if (!r.ok || /accounts\.google\.com\/ServiceLogin|Sign in - Google Accounts/i.test(body)) {
-            return sendJson(res, 403, { error: 'This Google Doc is private. Either set Share → "Anyone with the link can view", or copy from Google Docs and paste (Ctrl+V) directly into the Script editor — headings & colors are preserved!' });
+          if (!r.ok || /accounts\.google\.com\/ServiceLogin|Sign in - Google Accounts|<html/i.test(body.slice(0, 400))) {
+            return sendJson(res, 403, { error: 'This Google Doc is private. Set Share → "Anyone with the link can view", or paste your script directly into the editor.' });
           }
-          return sendJson(res, 200, { docId, html: body });
+          return sendJson(res, 200, { docId, text: body.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') });
         } catch (e) {
           return sendJson(res, 502, { error: 'Could not reach Google Docs: ' + e.message });
         }

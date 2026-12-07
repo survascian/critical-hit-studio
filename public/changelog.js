@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.2.1',
+      title: 'Unified Hit List Dual Navigation Shell',
+      items: [
+        'Moved the Modern Left Rail & Classic Workflow Pillars navigation shell into shared topbar.css and updated Hit List so it runs on the exact same navigation foundation as the rest of Critical Hit Studio (including Scripts & Packaging links, shared rail expand state, and the Avatar menu with live Modern/Classic switching).',
+        'Record Mode and OBS Display Mode automatically hide the left rail as well, keeping the Hit List board and broadcast overlay untouched.'
+      ]
+    },
+    {
       version: '3.2.0',
       title: 'Dual Navigation Redesign (Modern Left Rail & Classic Workflow Pillars)',
       items: [

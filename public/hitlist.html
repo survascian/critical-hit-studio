@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-page="hitlist" data-theme="{{THEME}}" class="h-full bg-[#0b0c10] text-white">
+<html lang="en" data-page="hitlist" data-theme="{{THEME}}" data-nav="{{NAV_LAYOUT}}" class="h-full bg-[#0b0c10] text-white">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -55,6 +55,7 @@
 
     /* ===== RECORD MODE / DISPLAY MODE ===== */
     .record-mode #topControlBar,
+    .record-mode #navRail,
     .record-mode #sidebarControls { display: none !important; }
     .record-mode .tile-actions { display: none !important; }
     .record-mode #toast { display: none !important; }
@@ -523,43 +524,137 @@ body.display-mode .vs-dock, body.presentation-mode .vs-dock { display: none !imp
 </head>
 <body class="h-full font-body carbon-bg selection:bg-chlRed selection:text-white flex flex-col overflow-hidden" id="appBody">
 
-  <!-- TOP BAR & CONTROLS (hidden in Record Mode) -->
-  <header id="topControlBar" class="sbar">
-    <a class="sbar-id" href="/?view=home" title="Return to Home" style="text-decoration:none;color:inherit"><img class="sbar-logo" src="/icon-72.png" width="36" height="36" alt=""><div class="sbar-idtext"><div class="sbar-brand"><span class="sb-long">CRITICAL <span class="hit">HIT</span> STUDIO</span><span class="sb-short">C<span class="hit">H</span>S</span></div><div class="sbar-sub"><span class="sbar-ver" data-v="{{VERSION}}"></span><span class="sbar-ch" data-ch="{{CHANNEL}}"></span></div></div></a>
-    <nav class="snav" aria-label="Sections">
-      <a class="snav-item" href="/?view=board">BOARD</a>
-      <a class="snav-item" href="/?view=calendar">CALENDAR</a>
-      <a class="snav-item" href="/?view=stats">STATS</a>
-      <a class="snav-item" href="/?view=journal">JOURNAL</a>
-      <a class="snav-item" href="/?view=thumbnail">THUMBNAIL</a>
-      <a class="snav-item" href="/?view=radar">RADAR</a>
-      <span class="snav-item active" aria-current="page">HIT LIST</span>
-    </nav>
+  <div class="app-shell">
+    <!-- MODERN NAVIGATION: SLIM COLLAPSIBLE LEFT ICON RAIL (hidden in Record Mode & Classic layout) -->
+    <aside class="nav-rail" id="navRail" aria-label="Primary navigation">
+      <a class="nav-rail-brand" href="/?view=home" title="Return to Home">
+        <img class="sbar-logo" src="/icon-72.png" width="32" height="32" alt="">
+        <div class="nav-rail-btxt">
+          <div class="sbar-brand">CRITICAL <span class="hit">HIT</span></div>
+          <div class="sbar-sub"><span class="sbar-ver" data-v="{{VERSION}}"></span><span class="sbar-ch" data-ch="{{CHANNEL}}"></span></div>
+        </div>
+      </a>
 
-    <div class="sbar-right flex items-center">
-      <!-- PREPPED STATUS INDICATOR -->
-      <div id="preppedBadgeTop" class="hidden items-center gap-2 bg-chlDarkBg border border-chlYellow/50 px-3 py-1.5 rounded-lg text-xs font-mono text-chlYellow">
-        <span class="w-2 h-2 rounded-full bg-chlYellow animate-ping"></span>
-        <span id="preppedLabelTop">READY: NONE</span>
-        <button onclick="executePreppedEntry()" class="bg-chlYellow text-black font-title font-bold px-2 py-0.5 rounded text-[10px] hover:bg-yellow-400 transition ml-1">INSERT (P)</button>
+      <div class="nav-rail-scroll">
+        <div class="nav-rail-grp">PLAN</div>
+        <a class="nav-rail-btn" href="/?view=board" title="Board — Kanban production pipeline">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="15" rx="1.5"/></svg>
+          <span>BOARD</span>
+        </a>
+        <a class="nav-rail-btn" href="/?view=calendar" title="Calendar — Upload schedule & due dates">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>
+          <span>CALENDAR</span>
+        </a>
+        <a class="nav-rail-btn" href="/?view=journal" title="Journal — Playthrough notes & impressions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>JOURNAL</span>
+        </a>
+
+        <div class="nav-rail-sep"></div>
+        <div class="nav-rail-grp">PRODUCE</div>
+        <a class="nav-rail-btn" href="/?view=scripts" title="Scripts — Vocalscroll Teleprompter Studio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>SCRIPTS</span>
+        </a>
+        <a class="nav-rail-btn" href="/?view=thumbnail" title="Packaging — Thumbnails, titles & descriptions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>PACKAGING</span>
+        </a>
+
+        <div class="nav-rail-sep"></div>
+        <div class="nav-rail-grp">DISCOVER</div>
+        <a class="nav-rail-btn" href="/?view=radar" title="Radar — Upcoming hype, TBA & Steam news">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg>
+          <span>RADAR</span>
+        </a>
+        <span class="nav-rail-btn active" aria-current="page" title="Critical Hit List — Ranked tier board & OBS overlay">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>HIT LIST</span>
+        </span>
+
+        <div class="nav-rail-sep"></div>
+        <div class="nav-rail-grp">INSIGHTS</div>
+        <a class="nav-rail-btn" href="/?view=stats" title="Stats — Channel velocity & backlog metrics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>STATS</span>
+        </a>
       </div>
+    </aside>
 
-      <button onclick="toggleModal('entryModal')" class="hl-hbtn hl-hbtn-red">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
-        <span class="lbl-long">PREP ENTRY</span><span class="lbl-short">PREP</span> <span class="hk">(I)</span>
-      </button>
+    <div class="app-main-col">
+      <!-- TOP BAR & CONTROLS (hidden in Record Mode) -->
+      <header id="topControlBar" class="sbar">
+        <!-- Modern mode left: Rail toggle + breadcrumb -->
+        <div class="nav-mod-left">
+          <button type="button" class="nav-expand-btn" id="hlRailToggle" title="Expand / collapse sidebar" aria-label="Toggle sidebar">◧</button>
+          <div class="nav-crumb"><a class="nav-crumb-root" href="/?view=home">STUDIO</a><span class="nav-crumb-sep">/</span><span>HIT LIST</span></div>
+        </div>
 
-      <button onclick="togglePresentationMode()" class="hl-hbtn">
-        <svg style="color:#FFC700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-        <span class="lbl-long">RECORD</span><span class="lbl-short">REC</span> <span class="hk">(R)</span>
-      </button>
+        <!-- Classic mode left: Full brand -->
+        <a class="sbar-id nav-cls-only" href="/?view=home" title="Return to Home" style="text-decoration:none;color:inherit"><img class="sbar-logo" src="/icon-72.png" width="36" height="36" alt=""><div class="sbar-idtext"><div class="sbar-brand"><span class="sb-long">CRITICAL <span class="hit">HIT</span> STUDIO</span><span class="sb-short">C<span class="hit">H</span>S</span></div><div class="sbar-sub"><span class="sbar-ver" data-v="{{VERSION}}"></span><span class="sbar-ch" data-ch="{{CHANNEL}}"></span></div></div></a>
 
-      <button id="compareBtn" onclick="openCompareModal()" title="Head-to-Head comparison card" class="hl-hbtn hl-hbtn-vs">VS</button>
+        <!-- Classic mode center: Grouped Workflow Pillars -->
+        <nav class="snav nav-pillars nav-cls-only" id="hlPillars" aria-label="Sections">
+          <div class="pillar-wrap" data-pillar="plan">
+            <button type="button" class="pillar-btn" data-pillar-btn="plan">PLAN ▾</button>
+            <div class="pillar-menu">
+              <a class="pillar-item" href="/?view=board"><b>BOARD</b><small>Kanban production pipeline</small></a>
+              <a class="pillar-item" href="/?view=calendar"><b>CALENDAR</b><small>Upload schedule &amp; due dates</small></a>
+              <a class="pillar-item" href="/?view=journal"><b>JOURNAL</b><small>Playthrough notes &amp; impressions</small></a>
+            </div>
+          </div>
+          <div class="pillar-wrap" data-pillar="produce">
+            <button type="button" class="pillar-btn" data-pillar-btn="produce">PRODUCE ▾</button>
+            <div class="pillar-menu">
+              <a class="pillar-item" href="/?view=scripts"><b>SCRIPTS</b><small>Vocalscroll teleprompter studio</small></a>
+              <a class="pillar-item" href="/?view=thumbnail"><b>PACKAGING</b><small>Thumbnails, titles &amp; descriptions</small></a>
+            </div>
+          </div>
+          <div class="pillar-wrap" data-pillar="discover">
+            <button type="button" class="pillar-btn active" data-pillar-btn="discover">DISCOVER <span class="pillar-sub">HIT LIST</span> ▾</button>
+            <div class="pillar-menu">
+              <a class="pillar-item" href="/?view=radar"><b>RADAR</b><small>Upcoming hype, TBA &amp; Steam news</small></a>
+              <span class="pillar-item active" aria-current="page"><b>HIT LIST</b><small>Ranked tier board &amp; OBS overlay</small></span>
+            </div>
+          </div>
+          <a class="pillar-btn" href="/?view=stats">STATS</a>
+        </nav>
 
-      <a class="sbar-yt {{STUDIO_HIDE}}" href="{{STUDIO_URL}}" target="_blank" rel="noopener" title="Open YouTube Studio" aria-label="Open YouTube Studio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg></a>
-      <a class="sbar-av {{CHANNEL_HIDE}}" href="{{CHANNEL_URL}}" target="_blank" rel="noopener" title="Open YouTube channel ({{CHANNEL}})" aria-label="Open YouTube channel">{{CHANNEL_AVATAR}}</a>
-    </div>
-  </header>
+        <div class="sbar-right flex items-center">
+          <!-- PREPPED STATUS INDICATOR -->
+          <div id="preppedBadgeTop" class="hidden items-center gap-2 bg-chlDarkBg border border-chlYellow/50 px-3 py-1.5 rounded-lg text-xs font-mono text-chlYellow">
+            <span class="w-2 h-2 rounded-full bg-chlYellow animate-ping"></span>
+            <span id="preppedLabelTop">READY: NONE</span>
+            <button onclick="executePreppedEntry()" class="bg-chlYellow text-black font-title font-bold px-2 py-0.5 rounded text-[10px] hover:bg-yellow-400 transition ml-1">INSERT (P)</button>
+          </div>
+
+          <button onclick="toggleModal('entryModal')" class="hl-hbtn hl-hbtn-red">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+            <span class="lbl-long">PREP ENTRY</span><span class="lbl-short">PREP</span> <span class="hk">(I)</span>
+          </button>
+
+          <button onclick="togglePresentationMode()" class="hl-hbtn">
+            <svg style="color:#FFC700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span class="lbl-long">RECORD</span><span class="lbl-short">REC</span> <span class="hk">(R)</span>
+          </button>
+
+          <button id="compareBtn" onclick="openCompareModal()" title="Head-to-Head comparison card" class="hl-hbtn hl-hbtn-vs">VS</button>
+
+          <div class="nav-av-wrap" id="hlAvWrap">
+            <button type="button" id="hlAvBtn" class="sbar-av" title="Account &amp; Layout" aria-label="Account and studio menu">{{CHANNEL_AVATAR}}</button>
+            <div class="nav-av-menu" id="hlAvMenu" role="menu">
+              <div class="nav-av-hd">
+                <b>{{CHANNEL}}</b>
+                <small>Critical Hit Studio · v{{VERSION}}</small>
+              </div>
+              <button type="button" class="nav-av-item" id="hlNavToggle" role="menuitem"><span>Nav Layout</span><span class="nav-av-badge" id="hlNavBadge">Modern</span></button>
+              <div class="nav-av-sep"></div>
+              <a class="nav-av-item {{STUDIO_HIDE}}" href="{{STUDIO_URL}}" target="_blank" rel="noopener" role="menuitem"><span>▶ YouTube Studio</span><span>↗</span></a>
+              <a class="nav-av-item {{CHANNEL_HIDE}}" href="{{CHANNEL_URL}}" target="_blank" rel="noopener" role="menuitem"><span>📺 Open Channel</span><span>↗</span></a>
+            </div>
+          </div>
+        </div>
+      </header>
 
   <!-- MAIN SUITE LAYOUT -->
   <div class="flex-1 flex overflow-hidden relative">
@@ -935,6 +1030,8 @@ body.display-mode .vs-dock, body.presentation-mode .vs-dock { display: none !imp
       </div>
     </main>
 
+  </div>
+    </div>
   </div>
 
   <!-- TOAST -->
@@ -3014,6 +3111,61 @@ body.display-mode .vs-dock, body.presentation-mode .vs-dock { display: none !imp
       syncActiveProfile();
       renderProfileSelect();
     }
+
+    // Shared v3.2 Dual Navigation Shell (Modern Left Rail & Classic Workflow Pillars)
+    (function initHitListNav() {
+      const rail = document.getElementById('navRail');
+      const railBtn = document.getElementById('hlRailToggle');
+      const avWrap = document.getElementById('hlAvWrap');
+      const avBtn = document.getElementById('hlAvBtn');
+      const navToggle = document.getElementById('hlNavToggle');
+      const navBadge = document.getElementById('hlNavBadge');
+      const closeMenus = () => {
+        document.querySelectorAll('.pillar-wrap.open').forEach((w) => w.classList.remove('open'));
+        if (avWrap) avWrap.classList.remove('open');
+      };
+      const syncNavLabel = () => {
+        const cur = document.documentElement.getAttribute('data-nav') === 'classic' ? 'classic' : 'modern';
+        if (navBadge) navBadge.textContent = cur === 'modern' ? 'Modern' : 'Classic';
+      };
+      syncNavLabel();
+      if (rail) {
+        try { if (localStorage.getItem('chl_rail_exp') === '1') rail.classList.add('expanded'); } catch (e) {}
+        if (railBtn) railBtn.onclick = () => {
+          const exp = rail.classList.toggle('expanded');
+          try { localStorage.setItem('chl_rail_exp', exp ? '1' : '0'); } catch (e) {}
+        };
+      }
+      document.querySelectorAll('#hlPillars [data-pillar-btn]').forEach((b) => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          const w = b.closest('.pillar-wrap');
+          const was = w && w.classList.contains('open');
+          closeMenus();
+          if (w && !was) w.classList.add('open');
+        };
+      });
+      if (avBtn && avWrap) {
+        avBtn.onclick = (e) => {
+          e.stopPropagation();
+          const was = avWrap.classList.contains('open');
+          closeMenus();
+          if (!was) avWrap.classList.add('open');
+        };
+      }
+      if (navToggle) {
+        navToggle.onclick = async () => {
+          const next = document.documentElement.getAttribute('data-nav') === 'classic' ? 'modern' : 'classic';
+          document.documentElement.setAttribute('data-nav', next);
+          syncNavLabel();
+          closeMenus();
+          try { await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navLayout: next }) }); } catch (e) {}
+        };
+      }
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.pillar-wrap') && !e.target.closest('#hlAvWrap')) closeMenus();
+      });
+    })();
   </script>
 </body>
 </html>

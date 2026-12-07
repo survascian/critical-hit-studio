@@ -5114,13 +5114,13 @@ function renderScriptsPage() {
     <div class="scr-insp-sec">
       <div class="scr-insp-lbl">Google Doc &amp; AI Prompt</div>
       <input id="scrDocUrl" class="field" style="padding:6px 9px;font-size:13px" value="${esc(activeGame.scriptUrl || '')}" placeholder="Google Docs link or .txt/.md…" autocomplete="off" spellcheck="false">
-      <div class="row" style="margin:0;gap:5px">
+      <div class="scr-btn-row">
         <button type="button" class="btn primary grow" id="scrSyncBtn" ${scriptState.syncing ? 'disabled' : ''}>${scriptState.syncing ? 'Syncing…' : '↻ Sync Doc'}</button>
         ${activeGame.scriptUrl && safeUrl(activeGame.scriptUrl) ? `<a class="btn" href="${esc(safeUrl(activeGame.scriptUrl))}" target="_blank" rel="noopener" title="Open Google Doc">Doc ↗</a>` : ''}
       </div>
-      <div class="row" style="margin:0;gap:5px">
-        <button type="button" class="btn grow" id="scrAiPromptBtn" title="Copy AI formatting prompt + script">🤖 Copy AI Prompt</button>
-        <button type="button" class="btn" id="scrShowPromptBtn" title="Show or hide the AI prompt text">${scriptState.showPrompt ? 'Hide' : '👁 View'}</button>
+      <div class="scr-btn-row">
+        <button type="button" class="btn grow" id="scrAiPromptBtn" title="Copy AI formatting prompt + script">🤖 Copy Prompt</button>
+        <button type="button" class="btn" id="scrShowPromptBtn" title="${scriptState.showPrompt ? 'Hide AI prompt text' : 'View AI prompt text'}">${scriptState.showPrompt ? 'Hide' : '👁'}</button>
       </div>
       ${scriptState.showPrompt ? `<div class="scr-prompt-box">${esc(VOCALSCROLL_AI_PROMPT)}</div>` : ''}
     </div>
@@ -5129,7 +5129,7 @@ function renderScriptsPage() {
       <div class="scr-insp-lbl">Launch Vocalscroll</div>
       ${window.chlDesktop ? `<button type="button" class="btn" id="scrAppBtn" style="width:100%" title="${hasApp ? 'Launch Vocalscroll desktop shortcut' : 'Pick your Vocalscroll desktop shortcut (.lnk / .exe)'}">▶ Vocalscroll App</button>` : ''}
       <a class="btn" href="${esc(webUrl)}" target="_blank" rel="noopener" style="width:100%">Vocalscroll Web ↗</a>
-      <div class="row" style="margin:0;gap:5px">
+      <div class="scr-btn-row">
         <button type="button" class="btn grow" id="scrDlBtn">⬇ .txt</button>
         ${window.chlDesktop ? `<button type="button" class="btn" id="scrSetAppBtn" title="Configure Vocalscroll app shortcut">⚙</button>` : ''}
         <button type="button" class="btn" id="scrOpenGameBtn">Card</button>

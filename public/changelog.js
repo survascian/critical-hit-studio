@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.1.1',
+      title: 'Scripts Viewport Scaling, Compact Prompt Controls & Themed Scrollbars',
+      items: [
+        'Fixed Scripts page viewport scaling so the outer page never scrolls — the 3-pane Studio Desk locks cleanly to any window resolution with independent inner pane scrolling.',
+        'Styled thin, theme-aware scrollbars across the Scripts Desk (matching Dark, Light, Nord, and Rose Gold Catppuccin themes) and app view panes instead of default white browser scrollbars.',
+        'Compacted the Inspector 🤖 Copy Prompt + 👁 buttons onto a crisp single row so they no longer wrap or feel cramped.'
+      ]
+    },
+    {
       version: '3.1.0',
       title: 'Studio Desk 3-Pane Scripts UI, Sliding Panels & Reader Themes',
       items: [

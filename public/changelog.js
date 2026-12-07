@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.2.0',
+      title: 'Dual Navigation Redesign (Modern Left Rail & Classic Workflow Pillars)',
+      items: [
+        'Added two switchable navigation layouts — Modern (Slim collapsible left icon rail, default) and Classic (Grouped Workflow Pillars top bar: PLAN, PRODUCE, DISCOVER, STATS) — switchable live from Settings → Appearance or directly inside the Avatar menu.',
+        'Decluttered the top-right header across both layouts with a clickable Ctrl+K Quick Jump pill, a compact live Synced/IGDB status dot, and a unified Avatar dropdown menu holding IGDB status, Nav Layout toggle, Settings, YouTube Studio, Channel link, and Changelog.'
+      ]
+    },
+    {
       version: '3.1.1',
       title: 'Scripts Viewport Scaling, Compact Prompt Controls & Themed Scrollbars',
       items: [

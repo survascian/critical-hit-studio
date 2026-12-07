@@ -70,9 +70,17 @@ let saveTimer = null, dirty = false, saving = false, retryTimer = null, skipClou
 let loaded = false;          // never save before the stored board has loaded, so a failed load can't wipe it
 function setStatus(kind, msg) {
   const el = $('saveStatus');
-  el.className = 'save-status' + (kind === 'saved' ? '' : ' ' + kind);
-  el.textContent = kind === 'saving' ? 'Saving…' : kind === 'error' ? 'NOT SAVED' : 'Saved';
-  el.title = msg || '';
+  if (el) {
+    el.className = 'save-status' + (kind === 'saved' ? '' : ' ' + kind);
+    el.textContent = kind === 'saving' ? 'Saving…' : kind === 'error' ? 'Not saved' : (appSettings.igdbConfigured ? 'Synced' : 'Saved');
+    el.title = msg || '';
+  }
+  const pill = $('statusPill');
+  if (pill) {
+    pill.classList.toggle('err', kind === 'error');
+    pill.classList.toggle('warn', kind === 'saving' || (kind === 'saved' && !appSettings.igdbConfigured));
+    pill.title = msg || (appSettings.igdbConfigured ? 'Saved · IGDB Connected (click to configure)' : 'Saved · IGDB not set up (click to configure)');
+  }
 }
 function save(immediate) {
   dirty = true; setStatus('saving');
@@ -1584,9 +1592,32 @@ $('dVideoPick').addEventListener('change', async () => {
   if (await loadVideoStats(g, true) && openId === g.id) renderVideo(g);
 });
 
-// ------------------------------------------------------------------ views: home / board / calendar / stats / journal / thumbnail / radar
+// ------------------------------------------------------------------ views: home / board / calendar / stats / journal / scripts / thumbnail / radar
+const VIEW_LABELS = { home: 'HOME', board: 'BOARD', calendar: 'CALENDAR', journal: 'JOURNAL', scripts: 'SCRIPTS', thumbnail: 'PACKAGING', radar: 'RADAR', stats: 'STATS' };
+const VIEW_PILLAR = { board: 'plan', calendar: 'plan', journal: 'plan', scripts: 'produce', thumbnail: 'produce', radar: 'discover' };
+function syncNavActive() {
+  document.querySelectorAll('#viewTabs .vt, #railNav .vt').forEach((b) => {
+    const on = b.dataset.view === view;
+    b.classList.toggle('active', on);
+    if (b.getAttribute('role') === 'tab') b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const crumb = $('navCrumbCur');
+  if (crumb) crumb.textContent = VIEW_LABELS[view] || String(view || 'BOARD').toUpperCase();
+  const activePillar = VIEW_PILLAR[view] || '';
+  document.querySelectorAll('[data-pillar-btn]').forEach((b) => {
+    const p = b.dataset.pillarBtn;
+    const isOn = p === activePillar;
+    b.classList.toggle('active', isOn);
+    const sub = b.querySelector('[data-pillar-sub]');
+    if (sub) sub.textContent = isOn ? (VIEW_LABELS[view] || '') : '';
+  });
+}
+function closeHeaderMenus() {
+  document.querySelectorAll('.pillar-wrap.open').forEach((w) => w.classList.remove('open'));
+  const av = $('avatarMenuWrap'); if (av) av.classList.remove('open');
+}
 function renderBoard() {
-  document.querySelectorAll('#viewTabs .vt').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  syncNavActive();
   $('homeView').classList.toggle('hidden', view !== 'home');
   $('board').classList.toggle('hidden', view !== 'board');
   $('calView').classList.toggle('hidden', view !== 'calendar');
@@ -1610,18 +1641,70 @@ function renderBoard() {
   }
   syncDiscordPresence();
 }
-document.getElementById('viewTabs').addEventListener('click', (e) => {
-  const b = e.target.closest('.vt'); if (!b) return;
-  view = b.dataset.view; try { localStorage.setItem('chl_view', view); } catch (x) { /* ignore */ }
+function switchView(nextView) {
+  if (!nextView) return;
+  view = nextView;
+  try { localStorage.setItem('chl_view', view); } catch (x) { /* ignore */ }
+  closeHeaderMenus();
   renderBoard();
+}
+document.getElementById('viewTabs').addEventListener('click', (e) => {
+  const pb = e.target.closest('[data-pillar-btn]');
+  if (pb) {
+    e.stopPropagation();
+    const wrap = pb.closest('.pillar-wrap');
+    const wasOpen = wrap && wrap.classList.contains('open');
+    closeHeaderMenus();
+    if (wrap && !wasOpen) wrap.classList.add('open');
+    return;
+  }
+  const b = e.target.closest('.vt'); if (!b) return;
+  switchView(b.dataset.view);
 });
+if ($('railNav')) {
+  $('railNav').addEventListener('click', (e) => {
+    const b = e.target.closest('.vt'); if (!b) return;
+    switchView(b.dataset.view);
+  });
+}
 {
-  const goHome = () => { view = 'home'; renderBoard(); };
-  const hb = $('brandHomeBtn');
-  if (hb) {
+  const goHome = () => { closeHeaderMenus(); view = 'home'; renderBoard(); };
+  [$('brandHomeBtn'), $('railHomeBtn'), $('crumbHomeBtn')].forEach((hb) => {
+    if (!hb) return;
     hb.addEventListener('click', goHome);
     hb.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });
+  });
+  const rail = $('navRail');
+  const railBtn = $('railToggleBtn');
+  if (rail) {
+    try { if (localStorage.getItem('chl_rail_exp') === '1') rail.classList.add('expanded'); } catch (e) {}
+    if (railBtn) railBtn.onclick = () => {
+      const exp = rail.classList.toggle('expanded');
+      try { localStorage.setItem('chl_rail_exp', exp ? '1' : '0'); } catch (e) {}
+    };
   }
+  if ($('railSettingsBtn')) $('railSettingsBtn').onclick = () => openSettings();
+  if ($('cmdOpenBtn')) $('cmdOpenBtn').onclick = () => { closeHeaderMenus(); openCmdPalette(); };
+  if ($('statusPill')) $('statusPill').onclick = () => { closeHeaderMenus(); openSettings('connections'); };
+  if ($('avatarMenuBtn')) $('avatarMenuBtn').onclick = (e) => {
+    e.stopPropagation();
+    const wrap = $('avatarMenuWrap');
+    const wasOpen = wrap && wrap.classList.contains('open');
+    closeHeaderMenus();
+    if (wrap && !wasOpen) wrap.classList.add('open');
+  };
+  if ($('avChangelogBtn')) $('avChangelogBtn').onclick = () => { closeHeaderMenus(); openSettings('changelog'); };
+  if ($('avNavToggle')) $('avNavToggle').onclick = async () => {
+    const next = (appSettings.navLayout === 'classic') ? 'modern' : 'classic';
+    appSettings.navLayout = next;
+    applyBrandingUI();
+    closeHeaderMenus();
+    try { await putJson('/api/settings', { navLayout: next }); toast('Navigation switched to ' + (next === 'modern' ? 'Modern (Left Rail)' : 'Classic (Workflow Pillars)')); }
+    catch (err) { toast(err.message); }
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.pillar-wrap') && !e.target.closest('#avatarMenuWrap')) closeHeaderMenus();
+  });
 }
 
 let calMonth = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
@@ -1996,7 +2079,8 @@ $('dispBox').addEventListener('click', (e) => {
 function updateChannelUI() {
   const ch = appSettings.youtubeChannel;
   const label = (ch && (ch.handle || ch.title)) || '';
-  const el = $('sbarCh'); if (el) el.setAttribute('data-ch', label);
+  document.querySelectorAll('.sbar-ch').forEach((el) => el.setAttribute('data-ch', label));
+  const avHd = $('avMenuChannel'); if (avHd) avHd.textContent = label || 'Critical Hit Studio';
   const btn = $('ytStudioBtn');
   if (btn) {
     const url = ch && ch.id ? 'https://studio.youtube.com/channel/' + encodeURIComponent(ch.id) : (label ? 'https://studio.youtube.com/' : '');
@@ -2004,19 +2088,18 @@ function updateChannelUI() {
     if (url) { btn.href = url; btn.title = 'Open YouTube Studio' + (label ? ' (' + label + ')' : ''); }
     else btn.removeAttribute('href');
   }
-  const av = $('ytAvatarBtn');
-  if (av) {
+  const avLink = $('ytAvatarBtn');
+  if (avLink) {
     const chUrl = ch && ch.handle ? 'https://www.youtube.com/' + encodeURIComponent(ch.handle).replace('%40', '@') : (ch && ch.id ? 'https://www.youtube.com/channel/' + encodeURIComponent(ch.id) : '');
-    av.classList.toggle('hidden', !chUrl);
-    if (chUrl) {
-      av.href = chUrl;
-      av.title = 'Open YouTube channel' + (label ? ' (' + label + ')' : '');
-      const avSrc = ch && ch.avatar && safeUrl(ch.avatar);
-      const initChar = (label.replace(/^@/, '').charAt(0) || 'Y').toUpperCase();
-      av.innerHTML = avSrc ? `<img src="${esc(avSrc)}" alt="${esc(label)}">` : `<span class="sbar-av-init">${esc(initChar)}</span>`;
-    } else {
-      av.removeAttribute('href');
-    }
+    avLink.classList.toggle('hidden', !chUrl);
+    if (chUrl) { avLink.href = chUrl; avLink.title = 'Open YouTube channel' + (label ? ' (' + label + ')' : ''); }
+    else avLink.removeAttribute('href');
+  }
+  const avBtn = $('avatarMenuBtn');
+  if (avBtn) {
+    const avSrc = ch && ch.avatar && safeUrl(ch.avatar);
+    const initChar = (label.replace(/^@/, '').charAt(0) || 'C').toUpperCase();
+    avBtn.innerHTML = avSrc ? `<img src="${esc(avSrc)}" alt="${esc(label)}">` : `<span class="sbar-av-init">${esc(initChar)}</span>`;
   }
 }
 const FONT_STACKS = {
@@ -2106,7 +2189,11 @@ function applyBrandingUI() {
   }
   const aw = $('accentRowWrap'); if (aw) aw.classList.toggle('hidden', th !== 'default' && th !== 'oled');
   document.querySelectorAll('#themePicker .theme-card').forEach((c) => c.classList.toggle('on', c.dataset.themePick === th));
-  const hl = $('navHitList'); if (hl) hl.classList.toggle('hidden', appSettings.showHitList === false);
+  const nl = ['modern', 'classic'].includes(appSettings.navLayout) ? appSettings.navLayout : 'modern';
+  document.documentElement.setAttribute('data-nav', nl);
+  if ($('setNavLayout')) $('setNavLayout').value = nl;
+  if ($('avNavBadge')) $('avNavBadge').textContent = nl === 'modern' ? 'Modern' : 'Classic';
+  document.querySelectorAll('.nav-hl-link').forEach((hl) => hl.classList.toggle('hidden', appSettings.showHitList === false));
   applyFontStyles();
 }
 $('themePicker').addEventListener('click', async (e) => {
@@ -2119,10 +2206,20 @@ $('themePicker').addEventListener('click', async (e) => {
   try { await putJson('/api/settings', { theme: th }); toast('Theme changed to ' + (names[th] || 'Vanilla')); }
   catch (err) { toast(err.message); }
 });
+if ($('setNavLayout')) $('setNavLayout').addEventListener('change', async (e) => {
+  const nl = e.target.value === 'classic' ? 'classic' : 'modern';
+  appSettings.navLayout = nl;
+  applyBrandingUI();
+  try { await putJson('/api/settings', { navLayout: nl }); toast('Navigation set to ' + (nl === 'modern' ? 'Modern (Slim Left Rail)' : 'Classic (Workflow Pillars)')); }
+  catch (err) { toast(err.message); }
+});
 function updatePill() {
-  const p = $('igdbPill');
-  p.className = 'pill ' + (appSettings.igdbConfigured ? 'ok' : 'off');
-  p.textContent = appSettings.igdbConfigured ? 'IGDB: connected' : 'IGDB: set up';
+  const badge = $('igdbMenuBadge');
+  if (badge) {
+    badge.className = 'nav-av-badge ' + (appSettings.igdbConfigured ? 'ok' : 'off');
+    badge.textContent = appSettings.igdbConfigured ? 'ONLINE' : 'SET UP';
+  }
+  setStatus(saving ? 'saving' : 'saved');
   applyBrandingUI();
   updateChannelUI();
 }
@@ -2186,6 +2283,7 @@ $('brandSave').onclick = async () => {
   try {
     await putJson('/api/settings', {
       theme: appSettings.theme || 'default',
+      navLayout: ($('setNavLayout') && $('setNavLayout').value) || 'modern',
       accentColor: $('setAccent').value || '#e60000',
       showHitList: !!$('setShowHitList').checked,
       useScores: !!$('setUseScores').checked,
@@ -2438,8 +2536,8 @@ $('wizFinish').onclick = async () => {
   try { localStorage.setItem('chl_wiz_done', '1'); } catch (e) {}
   closeModal('wizardModal'); toast('Setup saved! Add your first game whenever you are ready.');
 };
-$('settingsBtn').onclick = openSettings;
-$('igdbPill').onclick = () => openSettings('connections');
+$('settingsBtn').onclick = () => { closeHeaderMenus(); openSettings(); };
+$('igdbPill').onclick = () => { closeHeaderMenus(); openSettings('connections'); };
 $('noticeSetup').onclick = () => { closeModal('addModal'); openSettings('connections'); };
 $('filterInput').addEventListener('input', renderBoard);
 $('hideArchived').addEventListener('change', () => { hideArchived = $('hideArchived').checked; try { localStorage.setItem('chl_hide_archived', hideArchived ? '1' : '0'); } catch (e) { /* ignore */ } renderBoard(); });

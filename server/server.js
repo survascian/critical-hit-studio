@@ -141,6 +141,7 @@ function startServer(opts) {
           const escAttr = (v) => String(v || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
           const accent = /^#[0-9a-f]{6}$/i.test(st.accentColor || '') ? st.accentColor : '#e60000';
           const theme = ['default', 'isac', 'discord', 'oled'].includes(st.theme) ? st.theme : 'default';
+          const navLayout = ['modern', 'classic'].includes(st.navLayout) ? st.navLayout : 'modern';
           const showHitList = st.showHitList !== false;
           const chLabel = (ch && (ch.handle || ch.title)) || '';
           const studioUrl = ch && ch.id ? 'https://studio.youtube.com/channel/' + encodeURIComponent(ch.id) : (chLabel ? 'https://studio.youtube.com/' : '');
@@ -152,6 +153,7 @@ function startServer(opts) {
             .split('{{VERSION}}').join(require('../package.json').version)
             .split('{{ACCENT}}').join(accent)
             .split('{{THEME}}').join(theme)
+            .split('{{NAV_LAYOUT}}').join(navLayout)
             .split('{{START_VIEW}}').join(escAttr(startView || 'home'))
             .split('{{HITLIST_HIDE}}').join(showHitList ? '' : 'hidden')
             .split('{{CHANNEL}}').join(escAttr(chLabel))
@@ -299,7 +301,7 @@ function startServer(opts) {
         const VALID_START = ['home', 'board', 'calendar', 'stats', 'journal', 'scripts', 'thumbnail', 'radar', 'hitlist'];
         if (req.method === 'GET') {
           const s = getSettings();
-          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', fontPreset: ['default', 'modern', 'tactical', 'editorial', 'arcade', 'mono'].includes(s.fontPreset) ? s.fontPreset : 'default', customFonts: (s.customFonts && typeof s.customFonts === 'object') ? s.customFonts : {}, vocalscrollAppPath: s.vocalscrollAppPath || '', vocalscrollUrl: s.vocalscrollUrl || 'https://vocalscroll.com', discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
+          return sendJson(res, 200, { igdbClientId: s.igdbClientId || '', igdbHasSecret: !!s.igdbClientSecret, igdbConfigured: !!(s.igdbClientId && s.igdbClientSecret), youtubeHasKey: !!s.youtubeApiKey, youtubeChannel: s.youtubeChannel || null, sgdbHasKey: !!s.sgdbApiKey, theme: ['default', 'isac', 'discord', 'oled'].includes(s.theme) ? s.theme : 'default', navLayout: ['modern', 'classic'].includes(s.navLayout) ? s.navLayout : 'modern', accentColor: s.accentColor || '#e60000', showHitList: s.showHitList !== false, useScores: !!s.useScores, startPage: VALID_START.includes(s.startPage) ? s.startPage : 'home', fontPreset: ['default', 'modern', 'tactical', 'editorial', 'arcade', 'mono'].includes(s.fontPreset) ? s.fontPreset : 'default', customFonts: (s.customFonts && typeof s.customFonts === 'object') ? s.customFonts : {}, vocalscrollAppPath: s.vocalscrollAppPath || '', vocalscrollUrl: s.vocalscrollUrl || 'https://vocalscroll.com', discordRpcEnabled: !!s.discordRpcEnabled, discordRpcShowGame: s.discordRpcShowGame !== false, discordRpcArtMode: ['icon', 'poster', 'logo'].includes(s.discordRpcArtMode) ? s.discordRpcArtMode : 'icon', discordClientId: s.discordClientId || '' });
         }
         if (req.method === 'PUT') {
           const b = JSON.parse((await readBody(req, 100 * 1024)).toString('utf8'));
@@ -327,6 +329,7 @@ function startServer(opts) {
             }
           }
           if (typeof b.theme === 'string' && ['default', 'isac', 'discord', 'oled'].includes(b.theme)) s.theme = b.theme;
+          if (typeof b.navLayout === 'string' && ['modern', 'classic'].includes(b.navLayout)) s.navLayout = b.navLayout;
           if (typeof b.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(b.accentColor.trim())) s.accentColor = b.accentColor.trim();
           if (typeof b.showHitList === 'boolean') s.showHitList = b.showHitList;
           if (typeof b.useScores === 'boolean') s.useScores = b.useScores;

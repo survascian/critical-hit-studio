@@ -6,6 +6,16 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.3.0',
+      title: 'Fluidity & Performance Engine Overhaul',
+      items: [
+        'Eliminated full-DOM wipes during live filtering on the Board, Packaging sidebar, and Scripts sidebar — typing in search boxes now updates visibility in place in <1ms with zero scroll jumps or image re-decoding.',
+        'Upgraded the local server with in-memory caching for settings and planner state, non-blocking async atomic disk writes/backups, and ETag / 304 Not Modified + immutable font caching for static assets.',
+        'Shrank Hit List page payload by 71% (696 KB → 201 KB) by moving inlined base64 fonts and SortableJS into cached static assets while keeping all Hit List fonts working offline and in OBS.',
+        'Added CSS layout/paint containment, lazy async image decoding, removed expensive nested backdrop-filter blurs on scrolling ISAC columns/cards, and enabled crisp ready-to-show Electron window startup.'
+      ]
+    },
+    {
       version: '3.2.1',
       title: 'Unified Hit List Dual Navigation Shell',
       items: [

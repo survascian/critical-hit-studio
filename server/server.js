@@ -3,8 +3,10 @@
 // Runs inside Electron (main.js) or on its own:  node server/server.js
 const http = require('http');
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
+const APP_VERSION = require('../package.json').version;
 const { IgdbClient, IgdbError, imageUrl } = require('./igdb');
 const { fetchVideo, fetchChannel, fetchChannelVideos, videoIdFrom, parseChannelInput, YoutubeError } = require('./youtube');
 const sgdb = require('./sgdb');
@@ -33,15 +35,34 @@ function startServer(opts) {
   const settingsFile = path.join(dataDir, 'settings.json');
   const plannerFile = path.join(dataDir, 'planner.json');
 
-  // ---------- small JSON file helpers ----------
+  // ---------- cached JSON + non-blocking atomic disk writes ----------
   const readJsonFile = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return fallback; } };
-  function writeJsonAtomic(f, obj, mode) {
-    const tmp = f + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), { mode: mode || 0o644 });
-    fs.renameSync(tmp, f);
+  let settingsCache = null;
+  let plannerCache = null;
+  const writeQueues = new Map();
+  function writeJsonAtomicAsync(f, obj, mode) {
+    const payload = JSON.stringify(obj, null, 2);
+    const prev = writeQueues.get(f) || Promise.resolve();
+    const next = prev.catch(() => {}).then(async () => {
+      const tmp = f + '.tmp';
+      await fsp.writeFile(tmp, payload, { mode: mode || 0o644 });
+      await fsp.rename(tmp, f);
+    });
+    writeQueues.set(f, next);
+    return next;
   }
-
-  const getSettings = () => readJsonFile(settingsFile, {});
+  const getSettings = () => {
+    if (!settingsCache) settingsCache = readJsonFile(settingsFile, {});
+    return Object.assign({}, settingsCache);
+  };
+  const saveSettings = (s) => {
+    settingsCache = Object.assign({}, s);
+    return writeJsonAtomicAsync(settingsFile, settingsCache, 0o600);
+  };
+  const getPlannerDoc = () => {
+    if (!plannerCache) plannerCache = readJsonFile(plannerFile, { version: 1, games: [] });
+    return plannerCache;
+  };
   const igdb = new IgdbClient({ getCreds: () => { const s = getSettings(); return { clientId: (s.igdbClientId || '').trim(), clientSecret: (s.igdbClientSecret || '').trim() }; } });
 
   // ---------- relay (live sync controller -> OBS display) ----------
@@ -128,21 +149,22 @@ function startServer(opts) {
     return true;
   }
 
-  function serveFile(res, file, extraHeaders, startView) {
+  function serveFile(res, file, extraHeaders, startView, req) {
     fs.stat(file, (err, st) => {
       if (err || !st.isFile()) { res.writeHead(404); return res.end('not found'); }
-      const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-      if (path.extname(file).toLowerCase() === '.html') {
+      const ext = path.extname(file).toLowerCase();
+      const type = MIME[ext] || 'application/octet-stream';
+      if (ext === '.html') {
         // pages carry {{VERSION}}, branding and linked YouTube channel tokens, filled in by the server so the top bar stays in sync
         return fs.readFile(file, 'utf8', (e, html) => {
           if (e) { res.writeHead(404); return res.end('not found'); }
-          const st = getSettings();
-          const ch = st.youtubeChannel || null;
+          const stObj = getSettings();
+          const ch = stObj.youtubeChannel || null;
           const escAttr = (v) => String(v || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-          const accent = /^#[0-9a-f]{6}$/i.test(st.accentColor || '') ? st.accentColor : '#e60000';
-          const theme = ['default', 'isac', 'discord', 'oled'].includes(st.theme) ? st.theme : 'default';
-          const navLayout = ['modern', 'classic'].includes(st.navLayout) ? st.navLayout : 'modern';
-          const showHitList = st.showHitList !== false;
+          const accent = /^#[0-9a-f]{6}$/i.test(stObj.accentColor || '') ? stObj.accentColor : '#e60000';
+          const theme = ['default', 'isac', 'discord', 'oled'].includes(stObj.theme) ? stObj.theme : 'default';
+          const navLayout = ['modern', 'classic'].includes(stObj.navLayout) ? stObj.navLayout : 'modern';
+          const showHitList = stObj.showHitList !== false;
           const chLabel = (ch && (ch.handle || ch.title)) || '';
           const studioUrl = ch && ch.id ? 'https://studio.youtube.com/channel/' + encodeURIComponent(ch.id) : (chLabel ? 'https://studio.youtube.com/' : '');
           const chUrl = ch && ch.handle ? 'https://www.youtube.com/' + encodeURIComponent(ch.handle).replace('%40', '@') : (ch && ch.id ? 'https://www.youtube.com/channel/' + encodeURIComponent(ch.id) : '');
@@ -150,7 +172,7 @@ function startServer(opts) {
           const initChar = (chLabel.replace(/^@/, '').charAt(0) || 'Y').toUpperCase();
           const avHtml = avSrc ? `<img src="${escAttr(avSrc)}" alt="">` : `<span class="sbar-av-init">${escAttr(initChar)}</span>`;
           const out = html
-            .split('{{VERSION}}').join(require('../package.json').version)
+            .split('{{VERSION}}').join(APP_VERSION)
             .split('{{ACCENT}}').join(accent)
             .split('{{THEME}}').join(theme)
             .split('{{NAV_LAYOUT}}').join(navLayout)
@@ -166,7 +188,15 @@ function startServer(opts) {
           res.end(out);
         });
       }
-      res.writeHead(200, Object.assign({ 'Content-Type': type }, extraHeaders || {}));
+      const etag = '"' + Math.floor(st.mtimeMs).toString(36) + '-' + st.size.toString(36) + '"';
+      const cacheHdr = (ext === '.woff2' || ext === '.woff')
+        ? { 'Cache-Control': 'public, max-age=31536000, immutable', ETag: etag }
+        : Object.assign({ 'Cache-Control': 'no-cache', ETag: etag }, extraHeaders || {});
+      if (req && req.headers && req.headers['if-none-match'] === etag) {
+        res.writeHead(304, cacheHdr);
+        return res.end();
+      }
+      res.writeHead(200, Object.assign({ 'Content-Type': type, 'Content-Length': st.size }, cacheHdr));
       fs.createReadStream(file).pipe(res);
     });
   }
@@ -187,7 +217,7 @@ function startServer(opts) {
     try {
       // ----- pages -----
       if (p === '/' || p === '/planner') {
-        const VALID_VIEWS = ['home', 'board', 'calendar', 'stats', 'journal', 'thumbnail', 'radar'];
+        const VALID_VIEWS = ['home', 'board', 'calendar', 'stats', 'journal', 'scripts', 'thumbnail', 'radar'];
         const qv = url.searchParams.get('view');
         const st = getSettings();
         const sp = st.startPage || 'home';
@@ -196,14 +226,14 @@ function startServer(opts) {
           return res.end();
         }
         const startView = VALID_VIEWS.includes(qv) ? qv : (VALID_VIEWS.includes(sp) ? sp : 'home');
-        return serveFile(res, path.join(publicDir, 'planner.html'), noStore, startView);
+        return serveFile(res, path.join(publicDir, 'planner.html'), noStore, startView, req);
       }
-      if (p === '/mobile') return serveFile(res, path.join(publicDir, 'mobile.html'), noStore);
-      if (p === '/hitlist') return serveFile(res, path.join(publicDir, 'hitlist.html'), noStore);
+      if (p === '/mobile') return serveFile(res, path.join(publicDir, 'mobile.html'), noStore, null, req);
+      if (p === '/hitlist') return serveFile(res, path.join(publicDir, 'hitlist.html'), noStore, null, req);
 
-      if (p === '/api/info') return sendJson(res, 200, { version: require('../package.json').version });
+      if (p === '/api/info') return sendJson(res, 200, { version: APP_VERSION });
       if (p === '/api/update/check' && req.method === 'GET') {
-        try { return sendJson(res, 200, await updater.checkLatest(require('../package.json').version)); }
+        try { return sendJson(res, 200, await updater.checkLatest(APP_VERSION)); }
         catch (e) { return sendJson(res, 502, { error: e.message }); }
       }
 
@@ -258,26 +288,29 @@ function startServer(opts) {
         const rel = decodeURIComponent(p.slice('/media/'.length));
         const full = safeKey(rel) ? underDir(mediaDir, rel) : null;
         if (!full) { res.writeHead(400); return res.end('bad path'); }
-        return serveFile(res, full, { 'Cache-Control': 'public, max-age=86400' });
+        return serveFile(res, full, { 'Cache-Control': 'public, max-age=86400' }, null, req);
       }
 
       // ----- planner data -----
       if (p === '/api/planner') {
-        if (req.method === 'GET') return sendJson(res, 200, readJsonFile(plannerFile, { version: 1, games: [] }));
+        if (req.method === 'GET') return sendJson(res, 200, getPlannerDoc());
         if (req.method === 'PUT') {
           const doc = JSON.parse((await readBody(req, 20 * 1024 * 1024)).toString('utf8'));
           if (!doc || typeof doc !== 'object' || !Array.isArray(doc.games)) return sendJson(res, 400, { error: 'Invalid planner data' });
-          // one backup per day of the previous state, kept for safety
+          plannerCache = doc;
+          // one backup per day of the previous state, kept for safety (async non-blocking)
           try {
-            if (fs.existsSync(plannerFile)) {
+            const exists = await fsp.access(plannerFile).then(() => true, () => false);
+            if (exists) {
               const day = new Date().toISOString().slice(0, 10);
               const bk = path.join(backupDir, `planner-${day}.json`);
-              if (!fs.existsSync(bk)) fs.copyFileSync(plannerFile, bk);
-              const all = fs.readdirSync(backupDir).filter((f) => f.startsWith('planner-')).sort();
-              while (all.length > 30) fs.unlinkSync(path.join(backupDir, all.shift()));
+              const bkExists = await fsp.access(bk).then(() => true, () => false);
+              if (!bkExists) await fsp.copyFile(plannerFile, bk);
+              const all = (await fsp.readdir(backupDir)).filter((f) => f.startsWith('planner-')).sort();
+              while (all.length > 30) await fsp.unlink(path.join(backupDir, all.shift()));
             }
           } catch (e) { /* backups are best effort */ }
-          writeJsonAtomic(plannerFile, doc);
+          await writeJsonAtomicAsync(plannerFile, doc);
           return sendJson(res, 200, { ok: true });
         }
       }
@@ -353,7 +386,7 @@ function startServer(opts) {
           if (typeof b.discordRpcShowGame === 'boolean') s.discordRpcShowGame = b.discordRpcShowGame;
           if (typeof b.discordRpcArtMode === 'string' && ['icon', 'poster', 'logo'].includes(b.discordRpcArtMode)) s.discordRpcArtMode = b.discordRpcArtMode;
           if (typeof b.discordClientId === 'string') s.discordClientId = b.discordClientId.trim().slice(0, 32);
-          writeJsonAtomic(settingsFile, s, 0o600);
+          await saveSettings(s);
           igdb.reset();
           radarCache.clear();
           syncDiscordRpc();
@@ -433,7 +466,7 @@ function startServer(opts) {
           uploadsId = fresh.uploadsId;
           ch.uploadsId = uploadsId;
           if (!ch.avatar && fresh.avatarUrl) ch.avatar = (await cacheAvatar(fresh.avatarUrl)) || fresh.avatarUrl;
-          writeJsonAtomic(settingsFile, s, 0o600);
+          await saveSettings(s);
         }
         const videos = await fetchChannelVideos(uploadsId, s.youtubeApiKey, 50);
         return sendJson(res, 200, { videos });
@@ -582,7 +615,7 @@ function startServer(opts) {
       if (req.method === 'GET') {
         const rel = decodeURIComponent(p.slice(1));
         const full = underDir(publicDir, rel);
-        if (full) return serveFile(res, full, noStore);
+        if (full) return serveFile(res, full, { 'Cache-Control': 'no-cache' }, null, req);
       }
       res.writeHead(404); res.end('not found');
     } catch (e) {

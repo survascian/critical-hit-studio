@@ -1105,3 +1105,8 @@ html[data-font-custom="1"] .radar-peek-sum { font-family: var(--font-notes); }
   .nav-cmd-pill { min-width: auto; }
   .nav-cmd-pill span { display: none; }
 }
+
+/* ---- v3.3.0: CSS Containment & GPU Scroll Fluidity ---- */
+.column, .card, .cal-cell, .stat-card { contain: layout style; }
+.radar-card, .pkg-game-btn { contain: layout style paint; content-visibility: auto; contain-intrinsic-size: auto 96px; }
+.radar-card { contain-intrinsic-size: auto 320px; }

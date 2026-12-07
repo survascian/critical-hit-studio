@@ -131,12 +131,11 @@ html[data-theme="isac"]:not([data-page="hitlist"]) .column {
     linear-gradient(to top, rgba(255,123,0,.7) 2px, transparent 2px) 0 100%,
     linear-gradient(to left, rgba(255,123,0,.7) 2px, transparent 2px) 100% 100%,
     linear-gradient(to top, rgba(255,123,0,.7) 2px, transparent 2px) 100% 100%,
-    rgba(11, 15, 22, 0.68);
+    rgba(11, 15, 22, 0.84);
   background-repeat: no-repeat;
   background-size: 12px 12px, 12px 12px, 12px 12px, 12px 12px, 12px 12px, 12px 12px, 12px 12px, 12px 12px, 100% 100%;
   border: 1px solid rgba(255, 123, 0, 0.24);
   border-top: 2px solid var(--stage);
-  backdrop-filter: blur(14px);
   box-shadow: 0 22px 46px rgba(0, 0, 0, 0.72), 0 0 20px rgba(255, 123, 0, 0.06);
   transition: transform 0.25s cubic-bezier(.2,.8,.2,1), border-color 0.25s, box-shadow 0.25s;
 }
@@ -182,8 +181,7 @@ html[data-theme="isac"]:not([data-page="hitlist"]) .col-add:hover {
 html[data-theme="isac"]:not([data-page="hitlist"]) .card {
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  background: linear-gradient(135deg, rgba(24, 30, 42, 0.84), rgba(15, 20, 29, 0.78));
-  backdrop-filter: blur(8px);
+  background: linear-gradient(135deg, rgba(24, 30, 42, 0.92), rgba(15, 20, 29, 0.88));
   border: 1px solid rgba(255, 123, 0, 0.24);
   border-left: 4px solid var(--stage);
   padding: 0;

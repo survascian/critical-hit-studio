@@ -85,7 +85,7 @@ function setStatus(kind, msg) {
 function save(immediate) {
   dirty = true; setStatus('saving');
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(flush, immediate ? 0 : 350);
+  saveTimer = setTimeout(flush, immediate ? 0 : 650);
 }
 async function flush() {
   if (!loaded) { setStatus('error', 'Your board has not loaded, so nothing is being saved (this protects your data). Restart the app.'); return; }
@@ -312,7 +312,7 @@ function cardEl(g) {
     c.innerHTML = `<div class="card-body">
       <div class="card-cover-col"><div class="card-cover ${g.cover ? '' : 'none'}" style="background-image:${cssUrl(g.cover)}">${g.cover ? '' : esc((g.name || '?').charAt(0).toUpperCase())}</div></div>
       <div class="card-main">
-        ${logo ? `<div class="card-title has-logo"><img class="card-logo ${logoCls(logo)}" data-src="${esc(logo)}" src="${esc(logoSrc(logo))}" alt="${esc(g.name)}" title="${esc(g.name)}"></div>` : `<div class="card-title">${esc(g.name)}</div>`}
+        ${logo ? `<div class="card-title has-logo"><img class="card-logo ${logoCls(logo)}" loading="lazy" decoding="async" data-src="${esc(logo)}" src="${esc(logoSrc(logo))}" alt="${esc(g.name)}" title="${esc(g.name)}"></div>` : `<div class="card-title">${esc(g.name)}</div>`}
         <div class="card-sub">${esc(formatStudioForTheme(studioOf(g) || 'Unknown studio'))}</div>
       </div>
     </div>`;
@@ -367,7 +367,7 @@ function cardEl(g) {
   c.innerHTML = `${fmtBarHtml}<div class="card-body">
     ${(show('cover') || ownTxt || hypeN) ? `<div class="card-cover-col">${show('cover') ? `<div class="card-cover ${g.cover ? '' : 'none'}" style="background-image:${cssUrl(g.cover)}">${g.cover ? '' : esc((g.name || '?').charAt(0).toUpperCase())}${partNum > 0 ? `<span class="cover-part-stamp">P${partNum}</span>` : ''}</div>` : ''}${ownTxt ? `<div class="card-own" style="--oc:${esc(ownObj.color)}" title="Ownership">${esc(ownTxt)}</div>` : ''}${hypeN ? `<div class="card-hype" title="Public hype: ${hypeN}/5" aria-label="Public hype ${hypeN} out of 5">${'🔥'.repeat(hypeN)}</div>` : ''}</div>` : ''}
     <div class="card-main">
-      ${logo ? `<div class="card-title has-logo"><img class="card-logo ${logoCls(logo)}" data-src="${esc(logo)}" src="${esc(logoSrc(logo))}" alt="${esc(g.name)}" title="${esc(g.name)}"></div>` : `<div class="card-title">${esc(g.name)}</div>`}
+      ${logo ? `<div class="card-title has-logo"><img class="card-logo ${logoCls(logo)}" loading="lazy" decoding="async" data-src="${esc(logo)}" src="${esc(logoSrc(logo))}" alt="${esc(g.name)}" title="${esc(g.name)}"></div>` : `<div class="card-title">${esc(g.name)}</div>`}
       ${show('studio') ? `<div class="card-sub">${esc(formatStudioForTheme(studioOf(g) || 'Unknown studio'))}</div>` : ''}
       <div class="chips">${chips.join('')}</div>
     </div>
@@ -2539,13 +2539,38 @@ $('wizFinish').onclick = async () => {
 $('settingsBtn').onclick = () => { closeHeaderMenus(); openSettings(); };
 $('igdbPill').onclick = () => { closeHeaderMenus(); openSettings('connections'); };
 $('noticeSetup').onclick = () => { closeModal('addModal'); openSettings('connections'); };
-$('filterInput').addEventListener('input', renderBoard);
+function gameMatchesBoardFilter(g, q) {
+  const fmtLabels = PL.gameFormats(g).map((fid) => (formatById(fid) || {}).label || '').join(' ');
+  const missText = q && ![g.name, studioOf(g), g.series || '', (g.genres || []).join(' '), P.label(g.playedOn, 'full'), (g.platforms || []).join(' '), fmtLabels, g.part ? 'part ' + g.part : ''].join(' ').toLowerCase().includes(q);
+  const missFmt = qFormat && !PL.gameFormats(g).includes(qFormat);
+  const missPlat = qPlatform && g.playedOn !== qPlatform;
+  const missSeries = qSeries && (g.series || '').trim() !== qSeries;
+  return !(missText || missFmt || missPlat || missSeries);
+}
+function applyBoardFilterInPlace() {
+  if (view !== 'board') return;
+  const board = $('board');
+  if (!board || !board.children.length) { renderBoardView(); return; }
+  const q = $('filterInput').value.trim().toLowerCase();
+  const byId = new Map(state.games.map((g) => [g.id, g]));
+  board.querySelectorAll('.card[data-id]').forEach((el) => {
+    const g = byId.get(el.dataset.id);
+    if (g) el.classList.toggle('dim', !gameMatchesBoardFilter(g, q));
+  });
+  board.querySelectorAll('.part-stack[data-stack-ids]').forEach((stEl) => {
+    const ids = (stEl.dataset.stackIds || '').split(',').filter(Boolean);
+    const anyMatch = ids.some((id) => { const g = byId.get(id); return g && gameMatchesBoardFilter(g, q); });
+    stEl.classList.toggle('dim', !anyMatch);
+  });
+}
+
+$('filterInput').addEventListener('input', applyBoardFilterInPlace);
 $('hideArchived').addEventListener('change', () => { hideArchived = $('hideArchived').checked; try { localStorage.setItem('chl_hide_archived', hideArchived ? '1' : '0'); } catch (e) { /* ignore */ } renderBoard(); });
 $('simpleBoard').addEventListener('change', () => { simpleBoard = $('simpleBoard').checked; document.body.classList.toggle('simple-board', simpleBoard); try { localStorage.setItem('chl_simple_board', simpleBoard ? '1' : '0'); } catch (e) { /* ignore */ } renderBoard(); });
 
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); return; }
-  if (e.key === 'Escape') { if (closeTopModal()) e.preventDefault(); else if (document.activeElement === $('filterInput')) { $('filterInput').value = ''; renderBoard(); } return; }
+  if (e.key === 'Escape') { closeHeaderMenus(); if (closeTopModal()) e.preventDefault(); else if (document.activeElement === $('filterInput')) { $('filterInput').value = ''; applyBoardFilterInPlace(); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const a = document.activeElement; const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
   if (typing) return;
@@ -3172,14 +3197,20 @@ function renderThumbnailPage() {
   if (pkgTab === 'desc' && activeGame) renderGameYtDesc(activeGame, $('pkgDescHost'));
   if (pkgTab === 'templates') renderYtTplStudio($('pkgTplHost'));
 
-  // Wire interactions
+  // Wire interactions (in-place sidebar filter — zero DOM wipe while typing!)
   if ($('pkgLibFilter')) {
     $('pkgLibFilter').oninput = (e) => {
-      const pos = e.target.selectionStart;
       tcState.libQuery = e.target.value;
-      renderThumbnailPage();
-      const nf = $('pkgLibFilter');
-      if (nf) { nf.focus(); try { nf.setSelectionRange(pos, pos); } catch (err) {} }
+      const q = (tcState.libQuery || '').trim().toLowerCase();
+      root.querySelectorAll('.pkg-grp').forEach((grp) => {
+        let vis = 0;
+        grp.querySelectorAll('.pkg-game-btn').forEach((btn) => {
+          const hit = !q || (btn.textContent || '').toLowerCase().includes(q);
+          btn.style.display = hit ? '' : 'none';
+          if (hit) vis++;
+        });
+        grp.style.display = vis ? '' : 'none';
+      });
     };
   }
   root.querySelectorAll('[data-pkg-grp]').forEach((b) => {
@@ -5279,14 +5310,20 @@ function renderScriptsPage() {
     $('scrToggleRight').textContent = scriptState.rightOpen ? 'Hide Inspector ◨' : 'Inspector ◨';
   };
 
-  // Wire left sidebar
+  // Wire left sidebar (in-place filter — zero DOM wipe while typing!)
   if ($('scrLibFilter')) {
     $('scrLibFilter').oninput = (e) => {
-      const pos = e.target.selectionStart;
       scriptState.libQuery = e.target.value;
-      renderScriptsPage();
-      const nf = $('scrLibFilter');
-      if (nf) { nf.focus(); try { nf.setSelectionRange(pos, pos); } catch (err) {} }
+      const q = (scriptState.libQuery || '').trim().toLowerCase();
+      root.querySelectorAll('#scrLeftRail .pkg-grp').forEach((grp) => {
+        let vis = 0;
+        grp.querySelectorAll('.pkg-game-btn').forEach((btn) => {
+          const hit = !q || (btn.textContent || '').toLowerCase().includes(q);
+          btn.style.display = hit ? '' : 'none';
+          if (hit) vis++;
+        });
+        grp.style.display = vis ? '' : 'none';
+      });
     };
   }
   root.querySelectorAll('[data-scr-grp]').forEach((b) => {

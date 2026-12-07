@@ -28,10 +28,15 @@ function createWindow(port) {
   app.setAppUserModelId('com.criticalhit.studio');   // Windows: taskbar shows Critical Hit Studio with its icon
   win = new BrowserWindow({
     width: 1600, height: 950, minWidth: 1000, minHeight: 640,
+    show: false,
     backgroundColor: '#0b0c10', title: 'Critical Hit Studio', autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required' }
   });
+  let shown = false;
+  const revealWin = () => { if (!shown && win && !win.isDestroyed()) { shown = true; win.show(); } };
+  win.once('ready-to-show', revealWin);
+  setTimeout(revealWin, 1800);
   win.loadURL(`http://127.0.0.1:${port}/`);
   // Our own pages open in-app (e.g. the Hit List preview window); http(s) links open in the normal browser
   win.webContents.setWindowOpenHandler(({ url }) => {

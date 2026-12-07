@@ -4838,10 +4838,36 @@ if ($('bulkToggle')) $('bulkToggle').onclick = () => setBulkMode(!bulkMode);
 // ------------------------------------------------------------------ v3.0.1: Top-Level SCRIPTS Studio & Compact Card Vocalscroll Viewer
 const VS = typeof CHL_VOCALSCROLL !== 'undefined' ? CHL_VOCALSCROLL : null;
 const vocalscrollWebUrl = () => (appSettings && appSettings.vocalscrollUrl && safeUrl(appSettings.vocalscrollUrl)) || 'https://vocalscroll.com';
+const SCR_READER_THEMES = [
+  { id: 'dark', label: 'Dark', dot: '#0c0e14' },
+  { id: 'light', label: 'Light', dot: '#f6f7f9' },
+  { id: 'nord', label: 'Nord', dot: '#4c566a' },
+  { id: 'catppuccin', label: 'Rose Gold', dot: '#f2cdcd' }
+];
+const SCR_READER_FONTS = {
+  sans:      { label: 'Sans-Serif (Clean)', stack: "'Inter', 'Segoe UI', system-ui, sans-serif" },
+  serif:     { label: 'Serif (Georgia)', stack: "'Georgia', 'Cambria', 'Times New Roman', serif" },
+  editorial: { label: 'Editorial (Trebuchet)', stack: "'Trebuchet MS', 'Segoe UI', sans-serif" },
+  tech:      { label: 'Tech (Rajdhani)', stack: "'Rajdhani', 'Segoe UI', sans-serif" },
+  mono:      { label: 'Monospace (Consolas)', stack: "'Cascadia Code', 'Consolas', monospace" }
+};
+const VOCALSCROLL_AI_PROMPT = `Format the following YouTube script for the Vocalscroll teleprompter app using these exact rules:
+1. Mark major acts/sections with "# ACT X: SECTION TITLE" on their own lines.
+2. Wrap all visual/editing/SFX cues (e.g. {CLIP: ...}, {SFX: ...}, {X}, {EDIT: ...}) in [color=gray]...[/color].
+3. Wrap key punchlines or high-emphasis delivery lines in [color=yellow]...[/color].
+4. Wrap spicy/caution lines or fact-check notes in [color=red]...[/color].
+5. Keep all spoken words intact — return ONLY the formatted script ready to paste into Vocalscroll.`;
+
 const scriptState = {
   gameId: '',
   libQuery: '',
-  mode: 'split', // split | edit | preview
+  mode: 'read', // read | edit
+  leftOpen: (() => { try { return localStorage.getItem('chl_scr_left') !== '0'; } catch (e) { return true; } })(),
+  rightOpen: (() => { try { return localStorage.getItem('chl_scr_right') !== '0'; } catch (e) { return true; } })(),
+  readerTheme: (() => { try { const v = localStorage.getItem('chl_scr_rtheme'); return ['dark', 'light', 'nord', 'catppuccin'].includes(v) ? v : 'dark'; } catch (e) { return 'dark'; } })(),
+  readerFont: (() => { try { const v = localStorage.getItem('chl_scr_rfont'); return SCR_READER_FONTS[v] ? v : 'sans'; } catch (e) { return 'sans'; } })(),
+  readerSize: (() => { try { const v = +localStorage.getItem('chl_scr_rsz'); return (v >= 14 && v <= 24) ? v : 17; } catch (e) { return 17; } })(),
+  showPrompt: false,
   wpm: (() => { try { const v = +localStorage.getItem('chl_vs_wpm'); return [130, 155, 175].includes(v) ? v : 155; } catch (e) { return 155; } })(),
   syncing: false,
   collapsedStages: (() => { try { const a = JSON.parse(localStorage.getItem('chl_scr_collapsed') || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); } })()
@@ -4936,15 +4962,7 @@ async function importScriptForGame(g) {
 function copyAiPromptForGame(g) {
   const txt = (g && g.scriptText) ? g.scriptText.trim() : '';
   if (!txt) { toast('Import or paste your draft script first.'); return; }
-  const prompt = `Format the following YouTube script for the Vocalscroll teleprompter app using these exact rules:
-1. Mark major acts/sections with "# ACT X: SECTION TITLE" on their own lines.
-2. Wrap all visual/editing/SFX cues (e.g. {CLIP: ...}, {SFX: ...}, {X}, {EDIT: ...}) in [color=gray]...[/color].
-3. Wrap key punchlines or high-emphasis delivery lines in [color=yellow]...[/color].
-4. Wrap spicy/caution lines or fact-check notes in [color=red]...[/color].
-5. Keep all spoken words intact — return ONLY the formatted script ready to paste into Vocalscroll.
-
----
-${txt}`;
+  const prompt = `${VOCALSCROLL_AI_PROMPT}\n\n---\n${txt}`;
   navigator.clipboard.writeText(prompt)
     .then(() => toast('Copied AI formatting prompt + script — paste into Gemini/Claude, then paste the result back here!'))
     .catch(() => toast('Could not access clipboard'));
@@ -4990,7 +5008,7 @@ function renderCardScriptMini(g) {
   if ($('dScrFullBtn')) $('dScrFullBtn').onclick = () => openScriptsPage(g.id);
 }
 
-// Full Top-Level SCRIPTS Studio
+// Full Top-Level SCRIPTS Studio — Option 2 Studio Desk (3-Pane with Smooth Sliding Rails & Reader Themes)
 function renderScriptsPage() {
   const root = $('scriptsView');
   if (!root) return;
@@ -5034,91 +5052,136 @@ function renderScriptsPage() {
 
   const webUrl = vocalscrollWebUrl();
   const hasApp = !!(appSettings && appSettings.vocalscrollAppPath);
+  const text = activeGame ? String(activeGame.scriptText || '') : '';
+  const stats = activeGame && VS ? VS.analyzeScript(text, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
+  const titleLbl = activeGame ? (activeGame.name + (activeGame.part > 0 ? ` · Part ${activeGame.part}` : '')) : 'No game selected';
+  const fontStack = (SCR_READER_FONTS[scriptState.readerFont] || SCR_READER_FONTS.sans).stack;
 
-  let workHtml = '';
-  if (!activeGame) {
-    workHtml = `<div class="th-empty-page">
-      <h3 style="margin:0;font-family:'Orbitron',sans-serif">VOCALSCROLL SCRIPT STUDIO</h3>
-      <p>Add a game to your board to import Google Docs scripts, store Vocalscroll-formatted teleprompter scripts locally, and launch Vocalscroll with one click.</p>
-    </div>`;
-  } else {
-    const text = String(activeGame.scriptText || '');
-    const stats = VS ? VS.analyzeScript(text, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
-    const titleLbl = activeGame.name + (activeGame.part > 0 ? ` · Part ${activeGame.part}` : '');
-    const rundownHtml = stats.sections.length ? `<div class="scr-rundown"><span class="muted small" style="font-weight:700">ACTS:</span>${stats.sections.map((s, i) => `<button type="button" class="scr-sec-pill" data-vs-jump="${i}">${esc(s.title)}</button>`).join('')}</div>` : '';
-
-    workHtml = `<div class="scr-work">
-      <div class="scr-top-bar">
-        <div>
-          <div class="th-work-title">${esc(titleLbl)}</div>
-          <div class="scr-stats" style="margin-top:6px">
-            <span class="scr-stat-pill hi" id="scrRuntimePill">${esc(stats.runtime)}</span>
-            <span class="scr-stat-pill" id="scrWordsPill">${stats.words.toLocaleString()} spoken words</span>
-            <span class="scr-stat-pill" id="scrCuesPill">${stats.cueCount} cues</span>
-            <select id="scrWpmSel" class="col-sort" title="Reading speed (words per minute)">
-              <option value="130"${scriptState.wpm === 130 ? ' selected' : ''}>130 WPM (Slow)</option>
-              <option value="155"${scriptState.wpm === 155 ? ' selected' : ''}>155 WPM (Normal)</option>
-              <option value="175"${scriptState.wpm === 175 ? ' selected' : ''}>175 WPM (Fast)</option>
-            </select>
+  const centerHtml = !activeGame
+    ? `<div class="th-empty-page">
+        <h3 style="margin:0;font-family:'Orbitron',sans-serif">VOCALSCROLL SCRIPT STUDIO</h3>
+        <p>Add a game to your board to read, edit, and store Vocalscroll teleprompter scripts locally.</p>
+      </div>`
+    : (scriptState.mode === 'edit'
+      ? `<div class="scr-stage-inner">
+          <div class="scr-fmt-bar">
+            <span class="muted small" style="margin-right:2px">Manual tag:</span>
+            <button type="button" class="scr-tag-btn y" data-vs-wrap="yellow">Yellow</button>
+            <button type="button" class="scr-tag-btn r" data-vs-wrap="red">Red</button>
+            <button type="button" class="scr-tag-btn g" data-vs-wrap="gray">Gray {Cue}</button>
+            <button type="button" class="scr-tag-btn" data-vs-wrap="section"># Section</button>
           </div>
+          <textarea id="scrEditor" class="scr-editor" placeholder="# ACT 1: COLD OPEN&#10;&#10;Click ↻ Sync from Doc in the Inspector, or paste your Vocalscroll-ready script here…">${esc(text)}</textarea>
+        </div>`
+      : `<div class="scr-stage-inner">
+          <div id="scrPreview" class="scr-reader">${text.trim() && VS ? VS.renderPreviewHtml(text, esc) : '<div class="muted" style="text-align:center;padding:64px 16px">No script saved for this video yet.<br><br>Click <b>↻ Sync from Doc</b> in the Inspector or switch to <b>EDIT</b> to paste your Vocalscroll script.</div>'}</div>
+        </div>`);
+
+  const inspectorHtml = activeGame ? `
+    <div class="scr-insp-sec">
+      <div class="scr-insp-lbl">Runtime &amp; Pace</div>
+      <div class="scr-rt-box">
+        <span class="scr-rt-big" id="scrRuntimePill">${esc(stats.runtime)}</span>
+        <span class="scr-rt-sub" id="scrWordsPill">${stats.words.toLocaleString()}w · ${stats.cueCount} cues</span>
+      </div>
+      <select id="scrWpmSel" class="field" style="padding:6px 9px;font-size:13px">
+        <option value="130"${scriptState.wpm === 130 ? ' selected' : ''}>130 WPM (Slow)</option>
+        <option value="155"${scriptState.wpm === 155 ? ' selected' : ''}>155 WPM (Normal)</option>
+        <option value="175"${scriptState.wpm === 175 ? ' selected' : ''}>175 WPM (Fast)</option>
+      </select>
+    </div>
+
+    <div class="scr-insp-sec">
+      <div class="scr-insp-lbl">Reader Viewability</div>
+      <div class="scr-theme-swatches">
+        ${SCR_READER_THEMES.map((t) => `<button type="button" class="scr-th-btn${scriptState.readerTheme === t.id ? ' on' : ''}" data-scr-rtheme="${t.id}"><span class="scr-th-dot" style="background:${t.dot}"></span>${esc(t.label)}</button>`).join('')}
+      </div>
+      <select id="scrFontSel" class="field" style="padding:6px 9px;font-size:13px" title="Reader font style">
+        ${Object.entries(SCR_READER_FONTS).map(([k, v]) => `<option value="${k}"${scriptState.readerFont === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}
+      </select>
+      <div class="scr-sz-row">
+        <button type="button" class="btn" id="scrSzDown" title="Smaller text">A-</button>
+        <span class="scr-sz-val" id="scrSzVal">${scriptState.readerSize}px</span>
+        <button type="button" class="btn" id="scrSzUp" title="Larger text">A+</button>
+      </div>
+    </div>
+
+    ${stats.sections.length ? `<div class="scr-insp-sec">
+      <div class="scr-insp-lbl">Act Outline (${stats.sections.length})</div>
+      <div class="scr-outline">${stats.sections.map((s, i) => `<button type="button" class="scr-sec-pill" data-vs-jump="${i}" title="${esc(s.title)}">${esc(s.title)}</button>`).join('')}</div>
+    </div>` : ''}
+
+    <div class="scr-insp-sec">
+      <div class="scr-insp-lbl">Google Doc &amp; AI Prompt</div>
+      <input id="scrDocUrl" class="field" style="padding:6px 9px;font-size:13px" value="${esc(activeGame.scriptUrl || '')}" placeholder="Google Docs link or .txt/.md…" autocomplete="off" spellcheck="false">
+      <div class="row" style="margin:0;gap:5px">
+        <button type="button" class="btn primary grow" id="scrSyncBtn" ${scriptState.syncing ? 'disabled' : ''}>${scriptState.syncing ? 'Syncing…' : '↻ Sync Doc'}</button>
+        ${activeGame.scriptUrl && safeUrl(activeGame.scriptUrl) ? `<a class="btn" href="${esc(safeUrl(activeGame.scriptUrl))}" target="_blank" rel="noopener" title="Open Google Doc">Doc ↗</a>` : ''}
+      </div>
+      <div class="row" style="margin:0;gap:5px">
+        <button type="button" class="btn grow" id="scrAiPromptBtn" title="Copy AI formatting prompt + script">🤖 Copy AI Prompt</button>
+        <button type="button" class="btn" id="scrShowPromptBtn" title="Show or hide the AI prompt text">${scriptState.showPrompt ? 'Hide' : '👁 View'}</button>
+      </div>
+      ${scriptState.showPrompt ? `<div class="scr-prompt-box">${esc(VOCALSCROLL_AI_PROMPT)}</div>` : ''}
+    </div>
+
+    <div class="scr-insp-sec">
+      <div class="scr-insp-lbl">Launch Vocalscroll</div>
+      ${window.chlDesktop ? `<button type="button" class="btn" id="scrAppBtn" style="width:100%" title="${hasApp ? 'Launch Vocalscroll desktop shortcut' : 'Pick your Vocalscroll desktop shortcut (.lnk / .exe)'}">▶ Vocalscroll App</button>` : ''}
+      <a class="btn" href="${esc(webUrl)}" target="_blank" rel="noopener" style="width:100%">Vocalscroll Web ↗</a>
+      <div class="row" style="margin:0;gap:5px">
+        <button type="button" class="btn grow" id="scrDlBtn">⬇ .txt</button>
+        ${window.chlDesktop ? `<button type="button" class="btn" id="scrSetAppBtn" title="Configure Vocalscroll app shortcut">⚙</button>` : ''}
+        <button type="button" class="btn" id="scrOpenGameBtn">Card</button>
+      </div>
+    </div>` : '';
+
+  root.innerHTML = `<div class="scr-desk">
+    <div class="scr-desk-bar">
+      <div class="scr-desk-bar-l">
+        <button type="button" class="btn" id="scrToggleLeft">${scriptState.leftOpen ? '◧ Hide Videos' : '◧ Videos'}</button>
+        <span class="scr-desk-title" title="${esc(titleLbl)}">${esc(titleLbl)}</span>
+      </div>
+      <div class="scr-desk-bar-r">
+        <div class="seg" role="tablist">
+          <button type="button" class="${scriptState.mode === 'read' ? 'on' : ''}" data-scr-mode="read">READ</button>
+          <button type="button" class="${scriptState.mode === 'edit' ? 'on' : ''}" data-scr-mode="edit">EDIT</button>
         </div>
-        <div class="row" style="margin:0;gap:6px">
-          <div class="seg" role="tablist">
-            <button type="button" class="${scriptState.mode === 'split' ? 'on' : ''}" data-scr-mode="split">SPLIT</button>
-            <button type="button" class="${scriptState.mode === 'edit' ? 'on' : ''}" data-scr-mode="edit">EDIT</button>
-            <button type="button" class="${scriptState.mode === 'preview' ? 'on' : ''}" data-scr-mode="preview">TELEPROMPTER</button>
-          </div>
-          ${window.chlDesktop ? `<button type="button" class="btn" id="scrAppBtn" title="${hasApp ? 'Launch Vocalscroll desktop shortcut' : 'Pick your Vocalscroll desktop shortcut (.lnk / .exe)'}">▶ Vocalscroll App</button>` : ''}
-          <a class="btn" href="${esc(webUrl)}" target="_blank" rel="noopener">Vocalscroll Web ↗</a>
-          <button type="button" class="btn primary" id="scrCopyBtn">Copy for Vocalscroll</button>
-          <button type="button" class="btn" id="scrOpenGameBtn">Open Card</button>
+        <button type="button" class="btn primary" id="scrCopyBtn" ${activeGame ? '' : 'disabled'}>Copy for Vocalscroll</button>
+        <button type="button" class="btn" id="scrToggleRight">${scriptState.rightOpen ? 'Hide Inspector ◨' : 'Inspector ◨'}</button>
+      </div>
+    </div>
+    <div class="scr-desk-body">
+      <aside id="scrLeftRail" class="scr-rail-left${scriptState.leftOpen ? '' : ' collapsed'}">
+        <div class="scr-rail-inner">
+          <input type="search" id="scrLibFilter" class="pkg-filter" value="${esc(scriptState.libQuery || '')}" placeholder="Filter videos…">
+          ${libHtml}
         </div>
-      </div>
-
-      <div class="scr-src-bar">
-        <input id="scrDocUrl" class="field grow" value="${esc(activeGame.scriptUrl || '')}" placeholder="Paste Google Docs link (Anyone with link can view) or local .txt/.md path…" autocomplete="off" spellcheck="false">
-        <button type="button" class="btn primary" id="scrSyncBtn" ${scriptState.syncing ? 'disabled' : ''}>${scriptState.syncing ? 'Syncing…' : '↻ Sync from Doc'}</button>
-        ${activeGame.scriptUrl && safeUrl(activeGame.scriptUrl) ? `<a class="btn" href="${esc(safeUrl(activeGame.scriptUrl))}" target="_blank" rel="noopener">Open Doc ↗</a>` : ''}
-        <button type="button" class="btn" id="scrAiPromptBtn" title="Copy a ready-to-paste AI prompt + your script so Gemini/Claude can format it for Vocalscroll">🤖 Copy AI Prompt</button>
-        ${window.chlDesktop ? `<button type="button" class="btn" id="scrSetAppBtn" title="Configure your Vocalscroll desktop shortcut or web URL">⚙ Shortcut</button>` : ''}
-      </div>
-
-      <div class="scr-fmt-bar">
-        <span class="muted small" style="margin-right:2px">Manual tag:</span>
-        <button type="button" class="scr-tag-btn y" data-vs-wrap="yellow">Yellow</button>
-        <button type="button" class="scr-tag-btn r" data-vs-wrap="red">Red</button>
-        <button type="button" class="scr-tag-btn g" data-vs-wrap="gray">Gray {Cue}</button>
-        <button type="button" class="scr-tag-btn" data-vs-wrap="section"># Section</button>
-        <button type="button" class="scr-tag-btn" id="scrDlBtn" style="margin-left:auto" title="Download as .txt for Vocalscroll">⬇ Export .txt</button>
-      </div>
-
-      ${rundownHtml}
-
-      <div class="scr-split${scriptState.mode === 'split' ? '' : ' single'}">
-        ${scriptState.mode === 'preview' ? '' : `<div class="scr-pane">
-          <div class="scr-pane-lbl"><span>Script / Vocalscroll Text</span><span class="muted small">Paste your AI-formatted Vocalscroll script directly here</span></div>
-          <textarea id="scrEditor" class="scr-editor" placeholder="# ACT 1: COLD OPEN&#10;&#10;Click ↻ Sync from Doc to import your draft, or paste your Vocalscroll-ready script here…">${esc(text)}</textarea>
-        </div>`}
-        ${scriptState.mode === 'edit' ? '' : `<div class="scr-pane">
-          <div class="scr-pane-lbl"><span>Teleprompter Preview</span><span class="muted small">Renders # sections &amp; [color=…] tags live · saved locally</span></div>
-          <div id="scrPreview" class="scr-preview">${text.trim() && VS ? VS.renderPreviewHtml(text, esc) : '<div class="muted" style="text-align:center;padding:40px 10px">Your colored teleprompter preview will appear here.</div>'}</div>
-        </div>`}
-      </div>
-    </div>`;
-  }
-
-  root.innerHTML = `<div class="th-page">
-    <aside class="th-lib">
-      <div class="th-lib-head">
-        <h3>Scripts (${state.games.length})</h3>
-      </div>
-      <input type="search" id="scrLibFilter" class="pkg-filter" value="${esc(scriptState.libQuery || '')}" placeholder="Filter videos…">
-      ${libHtml}
-    </aside>
-    <section class="th-work">${workHtml}</section>
+      </aside>
+      <main id="scrStage" class="scr-stage" data-rtheme="${esc(scriptState.readerTheme)}" style="--scr-font:${fontStack};--scr-sz:${scriptState.readerSize}px">
+        ${centerHtml}
+      </main>
+      <aside id="scrRightRail" class="scr-rail-right${scriptState.rightOpen ? '' : ' collapsed'}">
+        <div class="scr-rail-inner">${inspectorHtml}</div>
+      </aside>
+    </div>
   </div>`;
 
-  // Wire sidebar
+  // Smooth in-place sliding panel toggles (NO DOM wipe so CSS width/opacity transition slides smoothly!)
+  if ($('scrToggleLeft')) $('scrToggleLeft').onclick = () => {
+    scriptState.leftOpen = !scriptState.leftOpen;
+    try { localStorage.setItem('chl_scr_left', scriptState.leftOpen ? '1' : '0'); } catch (e) {}
+    if ($('scrLeftRail')) $('scrLeftRail').classList.toggle('collapsed', !scriptState.leftOpen);
+    $('scrToggleLeft').textContent = scriptState.leftOpen ? '◧ Hide Videos' : '◧ Videos';
+  };
+  if ($('scrToggleRight')) $('scrToggleRight').onclick = () => {
+    scriptState.rightOpen = !scriptState.rightOpen;
+    try { localStorage.setItem('chl_scr_right', scriptState.rightOpen ? '1' : '0'); } catch (e) {}
+    if ($('scrRightRail')) $('scrRightRail').classList.toggle('collapsed', !scriptState.rightOpen);
+    $('scrToggleRight').textContent = scriptState.rightOpen ? 'Hide Inspector ◨' : 'Inspector ◨';
+  };
+
+  // Wire left sidebar
   if ($('scrLibFilter')) {
     $('scrLibFilter').oninput = (e) => {
       const pos = e.target.selectionStart;
@@ -5142,19 +5205,40 @@ function renderScriptsPage() {
   });
   if (!activeGame) return;
 
-  // Wire studio controls
-  const updateLivePreview = () => {
+  // Wire live viewability controls (instant in-place CSS updates!)
+  root.querySelectorAll('[data-scr-rtheme]').forEach((b) => {
+    b.onclick = () => {
+      scriptState.readerTheme = b.dataset.scrRtheme;
+      try { localStorage.setItem('chl_scr_rtheme', scriptState.readerTheme); } catch (err) {}
+      if ($('scrStage')) $('scrStage').setAttribute('data-rtheme', scriptState.readerTheme);
+      root.querySelectorAll('[data-scr-rtheme]').forEach((x) => x.classList.toggle('on', x === b));
+    };
+  });
+  if ($('scrFontSel')) $('scrFontSel').onchange = (e) => {
+    scriptState.readerFont = SCR_READER_FONTS[e.target.value] ? e.target.value : 'sans';
+    try { localStorage.setItem('chl_scr_rfont', scriptState.readerFont); } catch (err) {}
+    if ($('scrStage')) $('scrStage').style.setProperty('--scr-font', SCR_READER_FONTS[scriptState.readerFont].stack);
+  };
+  const applyReaderSize = (next) => {
+    scriptState.readerSize = Math.max(14, Math.min(24, next));
+    try { localStorage.setItem('chl_scr_rsz', String(scriptState.readerSize)); } catch (err) {}
+    if ($('scrStage')) $('scrStage').style.setProperty('--scr-sz', scriptState.readerSize + 'px');
+    if ($('scrSzVal')) $('scrSzVal').textContent = scriptState.readerSize + 'px';
+  };
+  if ($('scrSzDown')) $('scrSzDown').onclick = () => applyReaderSize(scriptState.readerSize - 1);
+  if ($('scrSzUp')) $('scrSzUp').onclick = () => applyReaderSize(scriptState.readerSize + 1);
+
+  const updateLiveStats = () => {
     const txt = activeGame.scriptText || '';
     const st = VS ? VS.analyzeScript(txt, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
-    if ($('scrPreview') && VS) $('scrPreview').innerHTML = txt.trim() ? VS.renderPreviewHtml(txt, esc) : '<div class="muted" style="text-align:center;padding:40px 10px">Your colored teleprompter preview will appear here.</div>';
     if ($('scrRuntimePill')) $('scrRuntimePill').textContent = st.runtime;
-    if ($('scrWordsPill')) $('scrWordsPill').textContent = `${st.words.toLocaleString()} spoken words`;
-    if ($('scrCuesPill')) $('scrCuesPill').textContent = `${st.cueCount} cues`;
+    if ($('scrWordsPill')) $('scrWordsPill').textContent = `${st.words.toLocaleString()}w · ${st.cueCount} cues`;
   };
 
   if ($('scrDocUrl')) $('scrDocUrl').oninput = (e) => { activeGame.scriptUrl = e.target.value.trim(); activeGame.updatedAt = Date.now(); save(false); };
   if ($('scrSyncBtn')) $('scrSyncBtn').onclick = () => importScriptForGame(activeGame);
   if ($('scrAiPromptBtn')) $('scrAiPromptBtn').onclick = () => copyAiPromptForGame(activeGame);
+  if ($('scrShowPromptBtn')) $('scrShowPromptBtn').onclick = () => { scriptState.showPrompt = !scriptState.showPrompt; renderScriptsPage(); };
   if ($('scrAppBtn')) $('scrAppBtn').onclick = () => launchVocalscrollApp();
   if ($('scrSetAppBtn')) $('scrSetAppBtn').onclick = () => openSettings('workflow');
   if ($('scrCopyBtn')) $('scrCopyBtn').onclick = () => copyGameScript(activeGame);
@@ -5162,13 +5246,14 @@ function renderScriptsPage() {
   if ($('scrWpmSel')) $('scrWpmSel').onchange = (e) => {
     scriptState.wpm = +e.target.value || 155;
     try { localStorage.setItem('chl_vs_wpm', String(scriptState.wpm)); } catch (err) {}
-    updateLivePreview();
+    updateLiveStats();
   };
   root.querySelectorAll('[data-scr-mode]').forEach((b) => {
     b.onclick = () => { scriptState.mode = b.dataset.scrMode; renderScriptsPage(); };
   });
   root.querySelectorAll('[data-vs-jump]').forEach((b) => {
     b.onclick = () => {
+      if (scriptState.mode !== 'read') { scriptState.mode = 'read'; renderScriptsPage(); }
       const target = root.querySelector(`[data-vs-sec="${b.dataset.vsJump}"]`);
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
@@ -5189,7 +5274,7 @@ function renderScriptsPage() {
       activeGame.scriptText = ta.value;
       activeGame.updatedAt = Date.now();
       save(false);
-      updateLivePreview();
+      updateLiveStats();
     });
   }
   root.querySelectorAll('[data-vs-wrap]').forEach((b) => {
@@ -5208,7 +5293,7 @@ function renderScriptsPage() {
       activeGame.scriptText = ta.value;
       activeGame.updatedAt = Date.now();
       save(false);
-      updateLivePreview();
+      updateLiveStats();
     };
   });
   syncDiscordPresence();

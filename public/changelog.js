@@ -6,6 +6,15 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.1.0',
+      title: 'Studio Desk 3-Pane Scripts UI, Sliding Panels & Reader Themes',
+      items: [
+        'Redesigned the SCRIPTS tab into a spacious 3-pane Studio Desk layout (collapsible left Videos rail, wide centered Reader / Editor canvas, collapsible right Inspector) with smooth sliding panel animations.',
+        'Added Reader Viewability customization right in the Inspector: 4 reading themes (Dark, Light, Nord, Rose Gold Catppuccin), 5 fonts (Sans-Serif, Serif Georgia, Editorial, Tech, Monospace), and A- / A+ font sizing (14px–24px).',
+        'Added a 👁 View toggle right next to 🤖 Copy AI Prompt so you can inspect the exact Vocalscroll AI prompt before copying.'
+      ]
+    },
+    {
       version: '3.0.1',
       title: 'Clean Script Import, AI Prompt Helper & Dual Vocalscroll Launcher',
       items: [

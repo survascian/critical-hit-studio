@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.3.2',
+      title: 'Zero-Flicker Cancel Drop Zone',
+      items: [
+        'Replaced the Sortable drop container on the floating Cancel zone with strict top-layer hit-testing (z-index: 95) that freezes column ghost-hovering behind it while hovering, eliminating flicker.',
+        'Shortened the drop zone label to "Cancel this Entry".'
+      ]
+    },
+    {
       version: '3.3.1',
       title: 'Collapsible Entry Script Tab & Drag-to-Cancel Drop Zone',
       items: [

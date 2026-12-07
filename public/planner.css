@@ -1124,21 +1124,20 @@ html[data-font-custom="1"] .radar-peek-sum { font-family: var(--font-notes); }
 .d-scr-body .d-scr-mini { background: transparent; border: 0; padding: 0; }
 
 .drag-cancel-zone {
-  position: fixed; left: 50%; bottom: 22px; z-index: 55;
+  position: fixed; left: 50%; bottom: 24px; z-index: 95;
   transform: translate(-50%, 110px); opacity: 0; pointer-events: none;
-  min-width: 310px; max-width: 90vw; height: 56px; border-radius: 14px;
-  background: rgba(28, 12, 16, 0.94); border: 2px dashed rgba(255, 77, 77, 0.65);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 24px rgba(230, 0, 0, 0.22);
+  min-width: 240px; max-width: 90vw; height: 54px; padding: 0 24px; border-radius: 14px;
+  background: rgba(28, 12, 16, 0.96); border: 2px dashed rgba(255, 77, 77, 0.7);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75), 0 0 24px rgba(230, 0, 0, 0.22);
   display: grid; place-items: center; overflow: hidden;
   transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .18s ease, border-color .14s, background .14s, box-shadow .14s;
 }
 .drag-cancel-zone.active { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
-.drag-cancel-zone:has(.ghost), .drag-cancel-zone.over {
-  background: rgba(155, 14, 24, 0.96); border-style: solid; border-color: #ff6b6b;
-  transform: translate(-50%, -4px) scale(1.03);
-  box-shadow: 0 18px 44px rgba(230, 0, 0, 0.45);
+.drag-cancel-zone.over {
+  background: rgba(168, 14, 24, 0.98); border-style: solid; border-color: #ff6b6b;
+  transform: translate(-50%, -4px) scale(1.04);
+  box-shadow: 0 18px 46px rgba(230, 0, 0, 0.52);
 }
-.drag-cancel-inner { display: inline-flex; align-items: center; gap: 9px; font: 700 12px 'Orbitron', sans-serif; letter-spacing: .07em; color: #ff9c9c; pointer-events: none; }
-.drag-cancel-zone:has(.ghost) .drag-cancel-inner, .drag-cancel-zone.over .drag-cancel-inner { color: #fff; }
-.drag-cancel-inner b { color: #fff; }
-.drag-cancel-drop { position: absolute; inset: 0; opacity: 0; }
+.drag-cancel-inner { display: inline-flex; align-items: center; gap: 9px; font: 700 12px 'Orbitron', sans-serif; letter-spacing: .08em; color: #ff9c9c; pointer-events: none; white-space: nowrap; }
+.drag-cancel-zone.over .drag-cancel-inner { color: #fff; }
+body.drag-cancel-hover .board .ghost { opacity: 0 !important; }

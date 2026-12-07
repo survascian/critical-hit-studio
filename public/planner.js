@@ -708,10 +708,24 @@ function renderBoardView() {
     if (!bulkMode) {
       new Sortable(list, {
         group: 'cards', animation: 160, ghostClass: 'ghost', chosenClass: 'chosen', delay: 120, delayOnTouchOnly: true,
-        onStart: () => { const z = $('dragCancelZone'); if (z) z.classList.add('active'); },
-        onEnd: () => {
+        onStart: () => {
+          draggingBoardCard = true;
+          dragOverCancel = false;
+          const z = $('dragCancelZone'); if (z) z.classList.add('active');
+        },
+        onMove: () => !dragOverCancel,
+        onEnd: (evt) => {
+          const didCancel = dragOverCancel;
+          const item = evt && evt.item;
+          draggingBoardCard = false;
+          dragOverCancel = false;
+          document.body.classList.remove('drag-cancel-hover');
           const z = $('dragCancelZone'); if (z) z.classList.remove('active', 'over');
-          setTimeout(onDragEnd, 0);
+          if (didCancel && item) {
+            setTimeout(() => cancelDraggedItem(item), 0);
+          } else {
+            setTimeout(onDragEnd, 0);
+          }
         }
       });
     }
@@ -723,34 +737,53 @@ function renderBoardView() {
   renderBulkBar();
 }
 
+let draggingBoardCard = false;
+let dragOverCancel = false;
+function updateDragCancelHit(cx, cy) {
+  if (!draggingBoardCard) return;
+  const z = $('dragCancelZone');
+  if (!z) return;
+  const r = z.getBoundingClientRect();
+  const hit = cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+  if (hit !== dragOverCancel) {
+    dragOverCancel = hit;
+    z.classList.toggle('over', hit);
+    document.body.classList.toggle('drag-cancel-hover', hit);
+  }
+}
+document.addEventListener('dragover', (e) => {
+  if (!draggingBoardCard) return;
+  updateDragCancelHit(e.clientX, e.clientY);
+  if (dragOverCancel) e.preventDefault();
+}, true);
+document.addEventListener('pointermove', (e) => {
+  if (draggingBoardCard) updateDragCancelHit(e.clientX, e.clientY);
+}, true);
+
+function cancelDraggedItem(item) {
+  const byId = new Map(state.games.map((g) => [g.id, g]));
+  const ids = item.dataset.stackIds ? item.dataset.stackIds.split(',') : (item.dataset.id ? [item.dataset.id] : []);
+  const cancelled = [];
+  ids.forEach((id) => {
+    const g = byId.get(id);
+    if (!g) return;
+    const prevStage = g.stage;
+    if (setStage(g, 'Cancelled')) cancelled.push({ g, prevStage });
+  });
+  if (cancelled.length) {
+    save(true); renderBoard();
+    const lbl = cancelled.length === 1 ? `Moved "${cancelled[0].g.name}" to Cancelled` : `Moved ${cancelled.length} entries to Cancelled`;
+    toast(lbl, {
+      label: 'Undo',
+      fn: () => { cancelled.forEach(({ g, prevStage }) => setStage(g, prevStage)); save(true); renderBoard(); }
+    }, 6000);
+  } else {
+    renderBoard();
+  }
+}
+
 // Rebuild the master order from what is on screen (cards hidden by the filter or inside stacks stay intact)
 function onDragEnd() {
-  const cancelDrop = $('dragCancelDrop');
-  if (cancelDrop && cancelDrop.children.length) {
-    const byId = new Map(state.games.map((g) => [g.id, g]));
-    const cancelled = [];
-    [...cancelDrop.children].forEach((c) => {
-      const ids = c.dataset.stackIds ? c.dataset.stackIds.split(',') : (c.dataset.id ? [c.dataset.id] : []);
-      ids.forEach((id) => {
-        const g = byId.get(id);
-        if (!g) return;
-        const prevStage = g.stage;
-        if (setStage(g, 'Cancelled')) cancelled.push({ g, prevStage });
-      });
-    });
-    cancelDrop.innerHTML = '';
-    if (cancelled.length) {
-      save(true); renderBoard();
-      const lbl = cancelled.length === 1 ? `Moved "${cancelled[0].g.name}" to Cancelled` : `Moved ${cancelled.length} entries to Cancelled`;
-      toast(lbl, {
-        label: 'Undo',
-        fn: () => { cancelled.forEach(({ g, prevStage }) => setStage(g, prevStage)); save(true); renderBoard(); }
-      }, 6000);
-      return;
-    }
-    renderBoard();
-    return;
-  }
   const byId = new Map(state.games.map((g) => [g.id, g]));
   const next = []; const seen = new Set(); const moved = [];
   const pushGame = (id, stage) => {
@@ -772,9 +805,6 @@ function onDragEnd() {
   state.games = next;
   save(true); renderBoard();
   promptSend(moved.find((g) => g.stage === 'Published'));
-}
-if ($('dragCancelDrop')) {
-  new Sortable($('dragCancelDrop'), { group: 'cards', animation: 120, ghostClass: 'ghost' });
 }
 
 // ------------------------------------------------------------------ add game

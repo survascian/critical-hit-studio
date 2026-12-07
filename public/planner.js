@@ -706,7 +706,14 @@ function renderBoardView() {
     });
     board.appendChild(col);
     if (!bulkMode) {
-      new Sortable(list, { group: 'cards', animation: 160, ghostClass: 'ghost', chosenClass: 'chosen', delay: 120, delayOnTouchOnly: true, onEnd: () => setTimeout(onDragEnd, 0) });
+      new Sortable(list, {
+        group: 'cards', animation: 160, ghostClass: 'ghost', chosenClass: 'chosen', delay: 120, delayOnTouchOnly: true,
+        onStart: () => { const z = $('dragCancelZone'); if (z) z.classList.add('active'); },
+        onEnd: () => {
+          const z = $('dragCancelZone'); if (z) z.classList.remove('active', 'over');
+          setTimeout(onDragEnd, 0);
+        }
+      });
     }
   });
   const empty = state.games.length === 0;
@@ -718,6 +725,32 @@ function renderBoardView() {
 
 // Rebuild the master order from what is on screen (cards hidden by the filter or inside stacks stay intact)
 function onDragEnd() {
+  const cancelDrop = $('dragCancelDrop');
+  if (cancelDrop && cancelDrop.children.length) {
+    const byId = new Map(state.games.map((g) => [g.id, g]));
+    const cancelled = [];
+    [...cancelDrop.children].forEach((c) => {
+      const ids = c.dataset.stackIds ? c.dataset.stackIds.split(',') : (c.dataset.id ? [c.dataset.id] : []);
+      ids.forEach((id) => {
+        const g = byId.get(id);
+        if (!g) return;
+        const prevStage = g.stage;
+        if (setStage(g, 'Cancelled')) cancelled.push({ g, prevStage });
+      });
+    });
+    cancelDrop.innerHTML = '';
+    if (cancelled.length) {
+      save(true); renderBoard();
+      const lbl = cancelled.length === 1 ? `Moved "${cancelled[0].g.name}" to Cancelled` : `Moved ${cancelled.length} entries to Cancelled`;
+      toast(lbl, {
+        label: 'Undo',
+        fn: () => { cancelled.forEach(({ g, prevStage }) => setStage(g, prevStage)); save(true); renderBoard(); }
+      }, 6000);
+      return;
+    }
+    renderBoard();
+    return;
+  }
   const byId = new Map(state.games.map((g) => [g.id, g]));
   const next = []; const seen = new Set(); const moved = [];
   const pushGame = (id, stage) => {
@@ -739,6 +772,9 @@ function onDragEnd() {
   state.games = next;
   save(true); renderBoard();
   promptSend(moved.find((g) => g.stage === 'Published'));
+}
+if ($('dragCancelDrop')) {
+  new Sortable($('dragCancelDrop'), { group: 'cards', animation: 120, ghostClass: 'ghost' });
 }
 
 // ------------------------------------------------------------------ add game
@@ -851,6 +887,7 @@ function openDetail(id) {
   renderGenreSug(g); renderChecks(g); renderLaunch(g); renderArt(g);
   $('dVideo').value = g.videoUrl || ''; renderVideo(g);
   $('dScript').value = g.scriptUrl || ''; $('dSheet').value = g.sheetUrl || ''; renderLinks(g);
+  if ($('dScriptDetails')) $('dScriptDetails').open = false;
   renderCardScriptMini(g);
   dAwardsEd.set(g.awards);
   $('dTimely').value = g.timely ? '1' : '';
@@ -5105,24 +5142,23 @@ function copyGameScript(g) {
     .catch(() => toast('Could not access clipboard'));
 }
 
-// Compact script viewer & Vocalscroll controls inside the Game Card Drawer
+// Compact script viewer & Vocalscroll controls inside the Game Card Drawer (collapsed tab)
 function renderCardScriptMini(g) {
   const box = $('dScriptMini');
   if (!box || !g) return;
   const text = String(g.scriptText || '');
   const hasText = !!text.trim();
   const stats = VS ? VS.analyzeScript(text, scriptState.wpm) : { words: 0, cueCount: 0, sections: [], runtime: '0m' };
-  const previewHtml = hasText && VS ? VS.renderPreviewHtml(text, esc) : 'No local script saved yet. Link a Google Doc above and click <b>↻ Sync Doc</b>, or open the <b>Scripts</b> tab to paste your Vocalscroll-ready script.';
   const hasLink = !!(g.scriptUrl && g.scriptUrl.trim());
   const webUrl = vocalscrollWebUrl();
   const hasApp = !!(appSettings && appSettings.vocalscrollAppPath);
+  const sumMeta = $('dScriptSumMeta');
+  if (sumMeta) {
+    sumMeta.textContent = hasText ? `${stats.words.toLocaleString()}w · ${stats.runtime}` : (hasLink ? 'Doc linked' : '');
+  }
 
   box.innerHTML = `
-    <div class="d-scr-mini-head">
-      <span class="d-scr-mini-lbl">Vocalscroll Script</span>
-      <span class="d-scr-mini-meta">${hasText ? `${stats.words.toLocaleString()} spoken words · ${stats.runtime} · ${stats.sections.length} acts` : 'No local script yet'}</span>
-    </div>
-    <div class="d-scr-viewer${hasText ? '' : ' empty'}">${previewHtml}</div>
+    ${hasText && VS ? `<div class="d-scr-viewer">${VS.renderPreviewHtml(text, esc)}</div>` : ''}
     <div class="d-scr-acts">
       <button type="button" class="btn" id="dScrSyncBtn" ${scriptState.syncing || !hasLink ? 'disabled' : ''} title="Import plain text from the linked Google Doc or local .txt/.md file">${scriptState.syncing ? 'Syncing…' : '↻ Sync Doc'}</button>
       <button type="button" class="btn primary" id="dScrCopyBtn" ${hasText ? '' : 'disabled'}>Copy for Vocalscroll</button>

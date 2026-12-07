@@ -188,6 +188,13 @@
       <p>Search IGDB for a game to add it as a card, then drag it through the stages as you work on it.</p>
       <div class="row"><button class="btn primary" id="emptyAdd">+ ADD YOUR FIRST GAME</button><button class="btn" id="emptyWizard">Quick setup</button><button class="btn hidden" id="emptyImportYt">Import recent YouTube uploads</button></div>
     </div>
+    <div id="dragCancelZone" class="drag-cancel-zone" aria-hidden="true">
+      <div class="drag-cancel-inner">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        <span>Drop here to move to <b>Cancelled</b></span>
+      </div>
+      <div id="dragCancelDrop" class="drag-cancel-drop"></div>
+    </div>
   </main>
     </div>
   </div>
@@ -246,12 +253,20 @@
               <button id="dLaunchPick" class="btn hidden" type="button">Browse…</button>
               <button id="dLaunchGo" class="btn primary" type="button">LAUNCH</button>
             </div>
-            <div class="g-full launch-row">
-              <label class="grow">Script <small>(Google Doc link or local file)</small><input id="dScript" class="field" placeholder="Paste a Google Docs link, or browse for a local file on this PC" autocomplete="off" spellcheck="false"></label>
-              <button id="dScriptPick" class="btn hidden" type="button">Browse…</button>
-              <a id="dScriptOpen" class="btn primary" target="_blank" rel="noopener">OPEN SCRIPT ↗</a>
-            </div>
-            <div class="g-full d-scr-mini" id="dScriptMini"></div>
+            <details class="g-full d-scr-details" id="dScriptDetails">
+              <summary class="d-scr-summary">
+                <span class="d-scr-sum-l">📝 Script &amp; Vocalscroll</span>
+                <span class="d-scr-sum-meta" id="dScriptSumMeta"></span>
+              </summary>
+              <div class="d-scr-body">
+                <div class="launch-row">
+                  <label class="grow">Script <small>(Google Doc link or local file)</small><input id="dScript" class="field" placeholder="Paste a Google Docs link, or browse for a local file on this PC" autocomplete="off" spellcheck="false"></label>
+                  <button id="dScriptPick" class="btn hidden" type="button">Browse…</button>
+                  <a id="dScriptOpen" class="btn primary" target="_blank" rel="noopener">OPEN SCRIPT ↗</a>
+                </div>
+                <div class="d-scr-mini" id="dScriptMini"></div>
+              </div>
+            </details>
             <div class="g-full launch-row">
               <label class="grow">Project / footage folder <small>(opens in Explorer from the card)</small><input id="dFolder" class="field" placeholder="Full path to your recordings or edit folder" autocomplete="off" spellcheck="false"></label>
               <button id="dFolderPick" class="btn hidden" type="button">Browse…</button>

@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.3.1',
+      title: 'Collapsible Entry Script Tab & Drag-to-Cancel Drop Zone',
+      items: [
+        'Moved the Script & Vocalscroll section inside Game Detail entries into a clean collapsible tab (collapsed by default) and removed the permanent "No local script saved yet" banner.',
+        'Added a floating bottom Drop Zone whenever you hold/drag a Board card — drop any entry (or multi-part stack) onto it to move it straight to Cancelled, with a one-click Undo toast.'
+      ]
+    },
+    {
       version: '3.3.0',
       title: 'Fluidity & Performance Engine Overhaul',
       items: [

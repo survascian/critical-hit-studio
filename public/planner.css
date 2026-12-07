@@ -1110,3 +1110,35 @@ html[data-font-custom="1"] .radar-peek-sum { font-family: var(--font-notes); }
 .column, .card, .cal-cell, .stat-card { contain: layout style; }
 .radar-card, .pkg-game-btn { contain: layout style paint; content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .radar-card { contain-intrinsic-size: auto 320px; }
+
+/* ---- v3.3.1: Collapsible Script Tab in Game Detail & Drag-to-Cancel Drop Zone ---- */
+.d-scr-details { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; transition: border-color .16s; }
+.d-scr-details[open] { border-color: rgba(255,199,0,.35); }
+.d-scr-summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; cursor: pointer; user-select: none; }
+.d-scr-summary::-webkit-details-marker { display: none; }
+.d-scr-summary::before { content: '▸'; font-size: 12px; color: var(--mute); transition: transform .18s ease; margin-right: 4px; }
+.d-scr-details[open] > .d-scr-summary::before { transform: rotate(90deg); color: var(--yellow); }
+.d-scr-sum-l { font: 700 11.5px 'Orbitron', sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--text); flex: 1; }
+.d-scr-sum-meta { font: 600 12.5px 'Rajdhani', sans-serif; color: var(--mute); white-space: nowrap; }
+.d-scr-body { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; border-top: 1px solid rgba(255,255,255,.07); }
+.d-scr-body .d-scr-mini { background: transparent; border: 0; padding: 0; }
+
+.drag-cancel-zone {
+  position: fixed; left: 50%; bottom: 22px; z-index: 55;
+  transform: translate(-50%, 110px); opacity: 0; pointer-events: none;
+  min-width: 310px; max-width: 90vw; height: 56px; border-radius: 14px;
+  background: rgba(28, 12, 16, 0.94); border: 2px dashed rgba(255, 77, 77, 0.65);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 24px rgba(230, 0, 0, 0.22);
+  display: grid; place-items: center; overflow: hidden;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .18s ease, border-color .14s, background .14s, box-shadow .14s;
+}
+.drag-cancel-zone.active { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.drag-cancel-zone:has(.ghost), .drag-cancel-zone.over {
+  background: rgba(155, 14, 24, 0.96); border-style: solid; border-color: #ff6b6b;
+  transform: translate(-50%, -4px) scale(1.03);
+  box-shadow: 0 18px 44px rgba(230, 0, 0, 0.45);
+}
+.drag-cancel-inner { display: inline-flex; align-items: center; gap: 9px; font: 700 12px 'Orbitron', sans-serif; letter-spacing: .07em; color: #ff9c9c; pointer-events: none; }
+.drag-cancel-zone:has(.ghost) .drag-cancel-inner, .drag-cancel-zone.over .drag-cancel-inner { color: #fff; }
+.drag-cancel-inner b { color: #fff; }
+.drag-cancel-drop { position: absolute; inset: 0; opacity: 0; }

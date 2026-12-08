@@ -64,7 +64,7 @@ async function download(url, kind, gameId) {
   try { r = await fetch(u.href); } catch (e) { throw new SgdbError('Could not download the image (' + e.message + ').', 502); }
   if (!r.ok) throw new SgdbError('SteamGridDB image download failed (HTTP ' + r.status + ').', 502);
   const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-  const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }[type];
+  const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico' }[type];
   if (!ext) throw new SgdbError('That file is not a usable image (' + (type || 'unknown type') + ').', 502);
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length > 15 * 1024 * 1024) throw new SgdbError('That image is larger than 15 MB.', 502);

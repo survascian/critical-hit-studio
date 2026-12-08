@@ -1571,9 +1571,30 @@ function renderChecks(g) {
   if ($('dChecksTitle')) $('dChecksTitle').textContent = g.stage.toUpperCase() + ' CHECKLIST';
   if ($('dChecksSum')) $('dChecksSum').textContent = pr.total ? pr.done + ' of ' + pr.total + ' done' : 'nothing yet';
   $('dChecks').innerHTML =
-    list.map((it, i) => `<div class="chk"><label><input type="checkbox" data-i="${i}" ${it.done ? 'checked' : ''}><span class="${it.done ? 'done' : ''}">${esc(it.t)}</span></label><button type="button" class="x sm" data-del="${i}" aria-label="Remove item" title="Remove">✕</button></div>`).join('') +
+    `<div class="chk-list" id="dChecksList">` +
+    list.map((it, i) => `<div class="chk" data-idx="${i}"><span class="chk-handle" title="Drag to reorder" aria-label="Drag to reorder">⠿</span><label><input type="checkbox" data-i="${i}" ${it.done ? 'checked' : ''}><span class="${it.done ? 'done' : ''}">${esc(it.t)}</span></label><button type="button" class="x sm" data-del="${i}" aria-label="Remove item" title="Remove">✕</button></div>`).join('') +
+    `</div>` +
     `<div class="row chk-add"><input id="chkNew" class="field grow" placeholder="Add an item and press Enter" autocomplete="off"></div>` +
     (others.length ? `<div class="chk-others muted small">Other stages: ${others.map((x) => `${esc(x.id)} ${x.p.done}/${x.p.total}${x.p.done === x.p.total ? ' ✓' : ''}`).join(' · ')}</div>` : '');
+  const listEl = $('dChecksList');
+  if (listEl && typeof Sortable === 'function') {
+    new Sortable(listEl, {
+      handle: '.chk-handle',
+      animation: 140,
+      ghostClass: 'chk-ghost',
+      onEnd: (evt) => {
+        if (evt.oldIndex == null || evt.newIndex == null || evt.oldIndex === evt.newIndex) return;
+        const cur = findGame(openId);
+        if (!cur || !Array.isArray(cur.checks && cur.checks[cur.stage])) return;
+        const arr = cur.checks[cur.stage];
+        const [moved] = arr.splice(evt.oldIndex, 1);
+        if (!moved) return;
+        arr.splice(evt.newIndex, 0, moved);
+        renderChecks(cur);
+        touch(cur);
+      }
+    });
+  }
 }
 $('dChecks').addEventListener('change', (e) => {
   const g = findGame(openId); const cb = e.target.closest('input[type=checkbox]'); if (!g || !cb) return;
@@ -2004,15 +2025,16 @@ $('dFolderPick').onclick = async () => {
 };
 
 // ------------------------------------------------------------------ artwork from SteamGridDB
-const ART_KINDS = { grid: { label: 'POSTER', cls: 'poster' }, hero: { label: 'BANNER', cls: 'banner' }, logo: { label: 'LOGO', cls: 'logomark' } };
+const ART_KINDS = { grid: { label: 'POSTER', cls: 'poster' }, hero: { label: 'BANNER', cls: 'banner' }, logo: { label: 'LOGO', cls: 'logomark' }, icon: { label: 'ICON', cls: 'squareicon' } };
 let art = null;     // { kind, gameId, sgdbId, done }
 function renderArt(g) {
-  [['dArtPoster', g.cover], ['dArtBanner', g.banner], ['dArtLogo', g.logo]].forEach(([id, url]) => {
-    const el = $(id); el.style.backgroundImage = cssUrl(url); el.classList.toggle('no-art', !safeUrl(url));
+  [['dArtPoster', g.cover], ['dArtBanner', g.banner], ['dArtLogo', g.logo], ['dArtIcon', g.icon]].forEach(([id, url]) => {
+    const el = $(id); if (!el) return;
+    el.style.backgroundImage = cssUrl(url); el.classList.toggle('no-art', !safeUrl(url));
     el.textContent = safeUrl(url) ? '' : el.title.split(' ')[0].toUpperCase();
   });
   $('dUseLogo').checked = !!g.useLogo; $('dUseLogo').disabled = !g.logo;
-  $('dArtMsg').textContent = appSettings.sgdbHasKey ? (g.coverCustom || g.bannerCustom || g.logo ? 'Custom art in use' : '') : 'Add a SteamGridDB key in Settings to choose art.';
+  $('dArtMsg').textContent = appSettings.sgdbHasKey ? (g.coverCustom || g.bannerCustom || g.logo || g.icon ? 'Custom art in use' : '') : 'Add a SteamGridDB key in Settings to choose art.';
 }
 $('dUseLogo').addEventListener('change', () => { const g = findGame(openId); if (!g) return; g.useLogo = $('dUseLogo').checked && !!g.logo; touch(g); renderBoard(); });
 
@@ -2072,18 +2094,19 @@ function applyArt(kind) {
   return (g, path, remoteUrl) => {
     if (kind === 'grid') { g.cover = path; g.coverCustom = true; if (remoteUrl && /^https:\/\//.test(remoteUrl)) { g.coverRemote = remoteUrl; delete g.coverThumb; } }
     else if (kind === 'hero') { g.banner = path; g.bannerCustom = true; }
+    else if (kind === 'icon') { g.icon = path; g._iconChecked = true; if (remoteUrl && /^https:\/\//.test(remoteUrl)) g.iconRemote = remoteUrl; }
     else { const first = !g.logo; g.logo = path; if (first) g.useLogo = true; }
     save(true); renderBoard();
     if (openId === g.id) { renderArt(g); $('dBanner').style.backgroundImage = cssUrl(g.banner || g.cover); }
     if (!$('sendModal').classList.contains('hidden') && sendId === g.id) $('sPreview').style.backgroundImage = cssUrl(g.banner || g.cover);
-    toast(kind === 'logo' ? 'Logo set. It replaces the title on the board (untick it in the drawer to keep the text).' : (kind === 'hero' ? 'Banner set' : 'Poster set'));
+    toast(kind === 'logo' ? 'Logo set. It replaces the title on the board (untick it in the drawer to keep the text).' : (kind === 'hero' ? 'Banner set' : (kind === 'icon' ? 'Icon set' : 'Poster set')));
   };
 }
 document.querySelectorAll('[data-art]').forEach((b) => b.addEventListener('click', () => { const g = findGame(openId); if (g) openArt(b.dataset.art, g, applyArt(b.dataset.art)); }));
 $('sBanner').onclick = () => { const g = findGame(sendId); if (g) openArt('hero', g, applyArt('hero')); };
 $('dArtReset').onclick = () => {
   const g = findGame(openId); if (!g) return;
-  g.coverCustom = false; g.bannerCustom = false; g.logo = ''; g.useLogo = false;
+  g.coverCustom = false; g.bannerCustom = false; g.logo = ''; g.useLogo = false; g.icon = ''; g.iconRemote = ''; delete g._iconChecked;
   if (g.igdbId) { $('dRefresh').click(); toast('Back to the IGDB art'); }
   else { g.cover = ''; g.banner = ''; save(true); renderBoard(); renderArt(g); $('dBanner').style.backgroundImage = 'none'; toast('Art cleared'); }
   renderArt(g); touch(g);

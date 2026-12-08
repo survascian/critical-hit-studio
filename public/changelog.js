@@ -6,6 +6,14 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   return [
     {
+      version: '3.3.3',
+      title: 'Reorderable Checklists & Custom Game Icon Picker',
+      items: [
+        'Added drag-and-drop reordering (⠿ handle) to per-stage checklists inside Game Detail entries so custom and default items can be arranged in any order without deleting.',
+        'Added a Square Icon preview slot and "Icon…" SteamGridDB picker button to the Artwork section of every entry (automatically used in Packaging, Scripts, and reset with Reset art).'
+      ]
+    },
+    {
       version: '3.3.2',
       title: 'Zero-Flicker Cancel Drop Zone',
       items: [

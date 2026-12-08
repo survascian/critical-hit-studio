@@ -186,7 +186,13 @@ a.btn.disabled { opacity: .35; pointer-events: none; }
 .checks { margin: 8px 0 14px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
 .checks-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
 .checks-head h4 { margin: 0; }
-.chk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.chk-list { display: flex; flex-direction: column; gap: 2px; }
+.chk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 4px; border-radius: 6px; transition: background .12s; }
+.chk:hover { background: rgba(255,255,255,.03); }
+.chk-handle { cursor: grab; color: var(--mute); opacity: .55; font-size: 14px; line-height: 1; padding: 2px 3px; user-select: none; flex: none; transition: opacity .12s, color .12s; }
+.chk:hover .chk-handle { opacity: .95; color: var(--yellow); }
+.chk-handle:active { cursor: grabbing; }
+.chk.chk-ghost { opacity: .35; background: rgba(255,199,0,.1); }
 .chk label { display: flex; flex-direction: row; align-items: center; gap: 9px; cursor: pointer; flex: 1; min-width: 0; font: 500 15px 'Rajdhani', sans-serif; letter-spacing: 0; text-transform: none; color: var(--text); }
 .chk input { accent-color: var(--yellow); width: 16px; height: 16px; }
 .chk .done { color: var(--mute); text-decoration: line-through; }
@@ -256,7 +262,7 @@ a.btn.disabled { opacity: .35; pointer-events: none; }
 .art-head h4 { margin: 0 0 8px; }
 .art-row { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
 .art-thumb { background: #0f1117 center / cover no-repeat; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; font: 700 10px 'Orbitron', sans-serif; letter-spacing: .1em; color: var(--mute); }
-.art-thumb.poster { width: 60px; height: 90px; } .art-thumb.banner { width: 186px; height: 60px; } .art-thumb.logomark { width: 120px; height: 60px; background-size: contain; background-color: #0f1117; }
+.art-thumb.poster { width: 60px; height: 90px; } .art-thumb.banner { width: 186px; height: 60px; } .art-thumb.logomark { width: 120px; height: 60px; background-size: contain; background-color: #0f1117; } .art-thumb.squareicon { width: 64px; height: 64px; background-size: contain; background-color: #0f1117; }
 .art-btns { margin-bottom: 8px; }
 .inline-check { display: flex; flex-direction: row; text-align: left; align-items: center; gap: 8px; font: 500 14px 'Rajdhani', sans-serif; letter-spacing: 0; text-transform: none; color: var(--text); cursor: pointer; }
 .inline-check input { accent-color: var(--yellow); width: 16px; height: 16px; }
@@ -267,7 +273,7 @@ a.btn.disabled { opacity: .35; pointer-events: none; }
 .art-item { background: #0f1117; border: 1px solid var(--line); border-radius: 9px; padding: 4px; cursor: pointer; color: var(--mute); text-align: center; font: 600 11px 'Rajdhani', sans-serif; display: flex; flex-direction: column; gap: 4px; }
 .art-item:hover { border-color: var(--yellow); color: var(--text); }
 .art-item img { width: 100%; object-fit: contain; border-radius: 6px; background: #05060a; }
-.art-item.poster img { aspect-ratio: 2 / 3; } .art-item.banner img { aspect-ratio: 3.1 / 1; } .art-item.logomark img { aspect-ratio: 2 / 1; padding: 6px; }
+.art-item.poster img { aspect-ratio: 2 / 3; } .art-item.banner img { aspect-ratio: 3.1 / 1; } .art-item.logomark img { aspect-ratio: 2 / 1; padding: 6px; } .art-item.squareicon img { aspect-ratio: 1 / 1; padding: 10px; }
 .art-item.banner, .art-item.logomark { grid-column: span 2; }
 .art-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
